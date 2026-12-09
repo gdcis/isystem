@@ -313,11 +313,36 @@
         </select>
       </div>
 
+  <!-- Opsi Input Susulan jika peserta terlanjur di-QC -->
+<div id="posSusulanWrapper" class="hidden bg-rose-50 border border-rose-300 rounded-xl p-3 text-xs space-y-1.5">
+  <label class="flex items-start gap-2 cursor-pointer font-bold text-rose-900">
+    <input type="checkbox" id="posForceSusulan" class="mt-0.5 w-4 h-4 accent-rose-600">
+    <span>Mode Input Susulan (Peserta sudah di-QC Admin) — otomatis menghapus tag minus sampel ini dari NOTE_ QC & Rekap Harian.</span>
+  </label>
+</div>
+      
       <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl shadow">
         Catat Sampel Diterima
       </button>
     </form>
   </div>
+
+<!-- DAFTAR PESERTA SUDAH REG TAPI BELUM INPUT DI POS INI (CEGAH LUPA INPUT) -->
+<div class="bg-white rounded-2xl shadow-sm p-4 max-w-4xl mx-auto border border-blue-200 space-y-2">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <h3 class="font-bold text-sm text-slate-900">Belum Input di Pos <span id="lblPosPendingName" class="text-amber-700">-</span> (Hari Ini)</h3>
+      <p class="text-[11px] text-slate-500">Cek daftar ini sebelum menutup pos agar tidak ada pemeriksaan yang terlewat diinput</p>
+    </div>
+    <span id="badgePendingPosCount" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">0 Peserta</span>
+  </div>
+  <div class="overflow-x-auto max-h-60">
+    <table class="w-full text-left text-xs border-collapse">
+      <thead><tr class="bg-slate-100"><th class="p-2">No</th><th class="p-2">Nama Peserta</th><th class="p-2">Paket</th><th class="p-2">Status QC</th><th class="p-2 text-right">Aksi Cepat</th></tr></thead>
+      <tbody id="tbodyPendingPos" class="divide-y"></tbody>
+    </table>
+  </div>
+</div>
 
 <!-- PANEL EXPORT PENERIMAAN SEMENTARA (PENGIRIMAN KE KLINIK) -->
 <div class="bg-white rounded-2xl shadow-sm p-4 max-w-4xl mx-auto border border-amber-200 space-y-3">
@@ -779,6 +804,7 @@ const ROLE_MENUS = {
       renderSudahReg();
       renderSudahQC();
       setupInterimExportFilters();
+      renderPendingPosList();
     }
 
     function renderSudahReg() {
@@ -848,9 +874,28 @@ function renderSudahQC() {
       <td class="p-2.5 font-semibold text-slate-900">${r.nama}</td>
       <td class="p-2.5 text-xs">${r.tglQC} <span class="block font-mono text-slate-500">${r.jamQC || ''}</span></td>
       <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-indigo-700">Paket ${r.paket}</span></td>
-      <td class="p-2.5 text-xs font-semibold ${r.note ? 'text-rose-700' : 'text-emerald-700'}">${r.note || 'Lengkap'}</td>
+      <td class="p-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold ${r.note ? 'text-rose-700' : 'text-emerald-700'}">${r.note || 'Lengkap'}</span>
+          <button type="button" onclick='revisiNoteQC("${r.id_QC}", "${r.nama.replace(/"/g, "")}", "${(r.note || "").replace(/"/g, "")}")'
+            class="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold">
+            Revisi
+          </button>
+        </div>
+      </td>
     </tr>
   `).join('');
+}
+
+async function revisiNoteQC(idQC, nama, currentNote) {
+  const updated = prompt(`Revisi NOTE_ QC untuk ${nama}:\n(Kosongkan semua teks jika sampel lengkap)`, currentNote);
+  if (updated === null) return; // Batal
+  showAlert('Menyimpan revisi NOTE_ QC...', 'bg-slate-200 text-slate-800');
+  await postGAS({
+    action: 'updateQCNote',
+    idQC: idQC,
+    note: updated
+  });
 }
 
 let selectedQCReg = null;
@@ -1395,12 +1440,53 @@ function selectParticipantForPos(reg) {
   `;
 }
 
+function renderPendingPosList() {
+  if (!appState) return;
+  const jenisAktif = (document.getElementById('posJenisSampel').value || '').toUpperCase();
+  const lbl = document.getElementById('lblPosPendingName');
+  const badge = document.getElementById('badgePendingPosCount');
+  const tbody = document.getElementById('tbodyPendingPos');
+  if (!lbl || !tbody) return;
+
+  lbl.textContent = jenisAktif;
+  const paketMap = appState.config.paketMap || {};
+
+  // Filter peserta ScanREG hari ini yang paketnya mewajibkan jenisAktif, namun belum ada di collectedSamples
+  const pending = (appState.regList || []).filter(r => {
+    if (r.tglMCU !== appState.today) return false;
+    const req = Number(((paketMap[r.paket] || {})[jenisAktif]) || 0) === 1;
+    const done = (r.collectedSamples || []).map(s => s.toUpperCase()).includes(jenisAktif);
+    return req && !done;
+  });
+
+  badge.textContent = `${pending.length} Peserta`;
+  tbody.innerHTML = pending.map(r => `
+    <tr class="hover:bg-blue-50">
+      <td class="p-2 font-mono">${r.nomor}</td>
+      <td class="p-2 font-semibold">${r.nama}</td>
+      <td class="p-2 font-bold">${r.paket}</td>
+      <td class="p-2">
+        ${r.sudahQC
+          ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">Sudah QC (Terkunci)</span>'
+          : '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Belum QC</span>'}
+      </td>
+      <td class="p-2 text-right">
+        <button type="button" onclick='selectPosByIdReg("${r.id_scanreg}")' class="bg-amber-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">
+          Pilih
+        </button>
+      </td>
+    </tr>
+  `).join('') || `<tr><td colspan="5" class="p-3 text-center text-slate-400">Semua peserta hari ini sudah terinput di Pos ${jenisAktif}.</td></tr>`;
+}
+    
+// Perbarui submitPosSampelForm agar mengirim forceSusulan dan memunculkan opsi buka kunci jika terkunci QC
 async function submitPosSampelForm(e) {
   e.preventDefault();
   const rawKode = document.getElementById('posKodeInput').value.trim();
   if (!rawKode) return;
 
   const jenis = document.getElementById('posJenisSampel').value;
+  const forceSusulan = document.getElementById('posForceSusulan').checked;
   showAlert(`Mencatat sampel ${jenis}...`, 'bg-slate-200 text-slate-800');
 
   const res = await postGAS({
@@ -1408,13 +1494,21 @@ async function submitPosSampelForm(e) {
     kode: selectedPosReg ? selectedPosReg.id_scanreg : rawKode,
     jenisSampel: jenis,
     statusSampel: document.getElementById('posStatusSampel').value,
+    forceSusulan: forceSusulan,
     petugas: currentUser.nama
   });
+
+  if (res.status === 'locked_qc') {
+    document.getElementById('posSusulanWrapper').classList.remove('hidden');
+    return;
+  }
 
   if (res.status === 'success') {
     document.getElementById('posKodeInput').value = '';
     document.getElementById('posSearchDropdown').classList.add('hidden');
     document.getElementById('posSelectedCard').classList.add('hidden');
+    document.getElementById('posSusulanWrapper').classList.add('hidden');
+    document.getElementById('posForceSusulan').checked = false;
     selectedPosReg = null;
   }
   document.getElementById('posKodeInput').focus();
