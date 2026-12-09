@@ -103,15 +103,28 @@
                 class="w-full border-2 border-slate-300 focus:border-blue-600 rounded-xl px-4 py-3 text-base font-mono focus:outline-none">
             </div>
 
-            <div id="qcNoteWrapper" class="hidden space-y-2 bg-indigo-50 p-3 rounded-xl border border-indigo-100">
-              <label class="block text-xs font-bold text-indigo-900">NOTE_ QC (Pengurangan Sampel / Catatan)</label>
-              <input type="text" id="qcNoteInput" placeholder="Contoh: -THORAX atau -EDTA"
-                class="w-full border border-indigo-200 rounded-lg px-3 py-2 text-sm bg-white">
-              <div class="flex flex-wrap gap-1.5 items-center">
-                <span class="text-[11px] text-indigo-700 font-medium">Kurangi sampel:</span>
-                <div id="quickNoteChips" class="flex flex-wrap gap-1.5"></div>
+            <div id="qcNoteWrapper" class="hidden space-y-2.5 bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-indigo-950">Validasi Otomatis Pos Sampel</span>
+                <button type="button" onclick="previewQCStatus()" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold">
+                  Cek Kelengkapan Pos
+                </button>
               </div>
-            </div>
+
+              <!-- Kotak Pratinjau Kelengkapan Sampel Peserta -->
+              <div id="qcSamplePreviewBox" class="hidden bg-white p-2.5 rounded-lg border border-indigo-100 text-xs space-y-1.5"></div>
+
+              <div>
+                <label class="block text-xs font-bold text-indigo-900 mb-1">NOTE_ QC (Otomatis + Catatan Tambahan)</label>
+                <input type="text" id="qcNoteInput" placeholder="Otomatis terisi jika ada pos sampel terlewat..."
+                  class="w-full border border-indigo-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold text-rose-700">
+              </div>
+
+  <div class="flex flex-wrap gap-1.5 items-center">
+    <span class="text-[11px] text-indigo-700 font-medium">Tambah manual:</span>
+    <div id="quickNoteChips" class="flex flex-wrap gap-1.5"></div>
+  </div>
+</div>
 
             <button type="submit" id="btnSubmitScan" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow">
               Simpan ScanREG
@@ -763,6 +776,57 @@
       box.className = `p-3 rounded-xl text-sm font-semibold shadow-sm ${cls}`;
       box.classList.remove('hidden');
     }
+
+    // Panggil previewQCStatus otomatis saat input barcode QC berubah
+document.getElementById('scanInput').addEventListener('input', () => {
+  if (scanMode === 'qc') previewQCStatus();
+});
+
+function previewQCStatus() {
+  const kode = document.getElementById('scanInput').value.trim().toUpperCase();
+  const box = document.getElementById('qcSamplePreviewBox');
+  const noteInp = document.getElementById('qcNoteInput');
+
+  if (!kode || !appState) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  const found = (appState.regList || []).find(r =>
+    String(r.id_scanreg).toUpperCase() === kode ||
+    String(r.nomor).toUpperCase() === kode ||
+    String(r.nik).toUpperCase() === kode
+  );
+
+  if (!found) {
+    box.classList.remove('hidden');
+    box.innerHTML = `<span class="text-rose-600 font-bold">Peserta belum ditemukan di ScanREG_</span>`;
+    return;
+  }
+
+  const pkgSamples = (appState.config.paketMap || {})[found.paket] || {};
+  const collected = new Set((found.collectedSamples || []).map(s => s.toUpperCase()));
+  const autoMinus = [];
+  const badges = [];
+
+  (appState.config.sampleColumns || []).forEach(col => {
+    if (Number(pkgSamples[col] || 0) === 1) {
+      if (collected.has(col)) {
+        badges.push(`<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✓ ${col}</span>`);
+      } else {
+        autoMinus.push(`-${col}`);
+        badges.push(`<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">✕ ${col} (Belum di Pos)</span>`);
+      }
+    }
+  });
+
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="font-bold text-slate-800">${found.nama} <span class="text-slate-500 font-normal">(Paket ${found.paket})</span></div>
+    <div class="flex flex-wrap gap-1 pt-0.5">${badges.join('') || '<span class="text-slate-400">Tidak ada sampel wajib</span>'}</div>
+  `;
+  noteInp.value = autoMinus.join(', ');
+}
   </script>
 </body>
 </html>
