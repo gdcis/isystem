@@ -35,9 +35,8 @@
     </div>
   </div>
 
-  <!-- APLIKASI UTAMA (TERSEMBUNYI SEBELUM LOGIN) -->
+  <!-- APLIKASI UTAMA -->
   <div id="mainApp" class="hidden">
-    <!-- Header -->
     <header class="bg-blue-700 text-white shadow sticky top-0 z-30">
       <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
         <div>
@@ -57,7 +56,6 @@
         </div>
       </div>
 
-      <!-- Ringkasan Statistik -->
       <div class="bg-blue-800/80 border-t border-blue-600">
         <div class="max-w-6xl mx-auto px-4 py-2 grid grid-cols-4 gap-2 text-center text-xs">
           <div><span class="text-blue-200 block">Sudah REG</span><strong class="text-base" id="statReg">0</strong></div>
@@ -68,7 +66,6 @@
       </div>
     </header>
 
-    <!-- Alert Global -->
     <div class="max-w-6xl mx-auto px-4 mt-3">
       <div id="alertBox" class="hidden p-3 rounded-xl text-sm font-semibold shadow-sm"></div>
     </div>
@@ -77,7 +74,7 @@
 
       <!-- TAB: SCAN REG & QC -->
       <section id="tab-scan" class="tab-panel hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm p-5 max-w-xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm p-5 max-w-2xl mx-auto">
           <div id="scanModeSwitcher" class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-4">
             <button id="modeRegBtn" onclick="setScanMode('reg')" class="py-2.5 rounded-lg font-bold text-sm bg-blue-600 text-white shadow">
               ScanREG (Hadir)
@@ -97,12 +94,67 @@
           </div>
 
           <form onsubmit="submitScanForm(event)" class="space-y-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 mb-1">Scan Barcode (NIK / Nomor / ID ScanREG)</label>
-              <input type="text" id="scanInput" placeholder="Arahkan scanner ke barcode..." autocomplete="off"
+            <!-- Pencarian / Scan Barcode -->
+            <div class="relative">
+              <label class="block text-xs font-bold text-slate-600 mb-1" id="scanInputLabel">
+                Cari Nama / NIK / Nomor atau Scan Barcode
+              </label>
+              <input type="text" id="scanInput" oninput="handleScanInputSearch()" placeholder="Ketik Nama atau Scan NIK / Nomor..." autocomplete="off"
                 class="w-full border-2 border-slate-300 focus:border-blue-600 rounded-xl px-4 py-3 text-base font-mono focus:outline-none">
+
+              <!-- Dropdown Hasil Pencarian Nama/NIK (Mode REG) -->
+              <div id="regSearchDropdown" class="hidden mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y z-20"></div>
             </div>
 
+            <!-- KARTU VERIFIKASI DETAIL KARYAWAN (KHUSUS MODE REG) -->
+            <div id="regDetailCard" class="hidden bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-blue-200 pb-2">
+                <div>
+                  <span class="text-[11px] font-bold uppercase text-blue-700 tracking-wide">Verifikasi Data Master Peserta</span>
+                  <h3 class="font-extrabold text-base text-slate-900" id="verifNama">-</h3>
+                </div>
+                <span id="verifStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">Belum MCU</span>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Nomor_</span><strong id="verifNomor">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">NIK_</span><strong class="font-mono" id="verifNIK">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Jenis Kelamin (JK_)</span><strong id="verifJK">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Tgl_Lahir_</span><strong class="text-blue-700" id="verifTglLahir">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Paket_</span><strong id="verifPaket">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">No_Reg_</span><strong id="verifNoReg">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border sm:col-span-2"><span class="text-slate-400 block text-[10px]">Departement_</span><strong id="verifDept">-</strong></div>
+                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Lokasi_</span><strong id="verifLokasi">-</strong></div>
+              </div>
+            </div>
+
+            <!-- OPSI STATUS MCU & KETERANGAN MCU (KHUSUS MODE REG) -->
+            <div id="regOptionsWrapper" class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Status MCU *</label>
+                  <select id="regStatusMCU" onchange="toggleRegSubmitState()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold bg-white">
+                    <option value="Baru">Baru (Kunjungan Pertama)</option>
+                    <option value="Melengkapi Pemeriksaan">Melengkapi Pemeriksaan (Lanjutan)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Keterangan MCU (Revisi / Catatan)</label>
+                  <input type="text" id="regKeteranganMCU" placeholder="Contoh: Revisi TTL / Surat ket. tidak Thorax"
+                    class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                </div>
+              </div>
+
+              <!-- Quick Chips Keterangan Umum -->
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <span class="text-[11px] text-slate-500 font-medium">Template cepat:</span>
+                <button type="button" onclick="appendRegKet('Revisi Nama/TTL')" class="px-2 py-0.5 rounded bg-white border text-[11px] font-semibold hover:bg-blue-50">+ Revisi Nama/TTL</button>
+                <button type="button" onclick="appendRegKet('Surat ket. tidak Thorax')" class="px-2 py-0.5 rounded bg-white border text-[11px] font-semibold hover:bg-blue-50">+ Surat ket. tidak Thorax</button>
+                <button type="button" onclick="appendRegKet('Susulan Thorax/EKG')" class="px-2 py-0.5 rounded bg-white border text-[11px] font-semibold hover:bg-blue-50">+ Susulan Thorax/EKG</button>
+              </div>
+            </div>
+
+            <!-- VALIDASI OTOMATIS QC KEMBALI (KHUSUS MODE QC) -->
             <div id="qcNoteWrapper" class="hidden space-y-2.5 bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-indigo-950">Validasi Otomatis Pos Sampel</span>
@@ -110,21 +162,17 @@
                   Cek Kelengkapan Pos
                 </button>
               </div>
-
-              <!-- Kotak Pratinjau Kelengkapan Sampel Peserta -->
               <div id="qcSamplePreviewBox" class="hidden bg-white p-2.5 rounded-lg border border-indigo-100 text-xs space-y-1.5"></div>
-
               <div>
                 <label class="block text-xs font-bold text-indigo-900 mb-1">NOTE_ QC (Otomatis + Catatan Tambahan)</label>
                 <input type="text" id="qcNoteInput" placeholder="Otomatis terisi jika ada pos sampel terlewat..."
                   class="w-full border border-indigo-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold text-rose-700">
               </div>
-
-  <div class="flex flex-wrap gap-1.5 items-center">
-    <span class="text-[11px] text-indigo-700 font-medium">Tambah manual:</span>
-    <div id="quickNoteChips" class="flex flex-wrap gap-1.5"></div>
-  </div>
-</div>
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <span class="text-[11px] text-indigo-700 font-medium">Tambah manual:</span>
+                <div id="quickNoteChips" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
 
             <button type="submit" id="btnSubmitScan" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow">
               Simpan ScanREG
@@ -242,7 +290,7 @@
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-              <thead><tr class="bg-slate-100 text-xs uppercase"><th class="p-2">No</th><th class="p-2">NIK</th><th class="p-2">Nama</th><th class="p-2">Lokasi</th><th class="p-2">Paket</th><th class="p-2 text-right">Aksi</th></tr></thead>
+              <thead><tr class="bg-slate-100 text-xs uppercase"><th class="p-2">No</th><th class="p-2">NIK</th><th class="p-2">Nama</th><th class="p-2">Tgl Lahir</th><th class="p-2">Lokasi</th><th class="p-2">Paket</th><th class="p-2 text-right">Aksi</th></tr></thead>
               <tbody id="tbodyBelumMCU" class="divide-y"></tbody>
             </table>
           </div>
@@ -258,7 +306,7 @@
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-              <thead><tr class="bg-slate-100 text-xs uppercase"><th class="p-2">ID Reg</th><th class="p-2">No / NIK</th><th class="p-2">Nama</th><th class="p-2">Lokasi</th><th class="p-2 text-right">Aksi</th></tr></thead>
+              <thead><tr class="bg-slate-100 text-xs uppercase"><th class="p-2">ID Reg</th><th class="p-2">No / NIK</th><th class="p-2">Nama</th><th class="p-2">Status</th><th class="p-2">Lokasi</th><th class="p-2 text-right">Aksi</th></tr></thead>
               <tbody id="tbodyQCBelum" class="divide-y"></tbody>
             </table>
           </div>
@@ -282,7 +330,7 @@
         </div>
       </section>
 
-      <!-- TAB: ADMIN CONFIG (PAKET & USERS) -->
+      <!-- TAB: ADMIN CONFIG -->
       <section id="tab-config" class="tab-panel hidden space-y-4 max-w-3xl mx-auto">
         <div class="bg-white rounded-2xl shadow-sm p-5">
           <h2 class="font-bold text-base mb-1">1. Konfigurasi Sampel MCU (MasterPaket)</h2>
@@ -322,29 +370,77 @@
 
     </main>
 
-    <!-- Bottom Navigation Dinamis Sesuai Role -->
     <nav class="fixed bottom-0 inset-x-0 bg-white border-t shadow-lg z-30">
       <div id="bottomNavContainer" class="max-w-6xl mx-auto flex justify-around text-[11px] font-semibold text-slate-600"></div>
     </nav>
   </div>
 
-  <!-- Modal Peserta Baru -->
-  <div id="modalNewParticipant" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3">
-      <h3 class="font-bold text-base">Daftar Peserta Baru (No. 2001+)</h3>
-      <input type="text" id="newNama" placeholder="Nama Lengkap *" class="w-full border rounded-lg px-3 py-2 text-sm uppercase">
-      <input type="text" id="newNIK" placeholder="NIK / Kode" class="w-full border rounded-lg px-3 py-2 text-sm">
-      <div class="grid grid-cols-2 gap-2">
-        <select id="newJK" class="border rounded-lg px-3 py-2 text-sm"><option value="L">Laki-laki (L)</option><option value="P">Perempuan (P)</option></select>
-        <input type="text" id="newPaket" value="A" placeholder="Paket" class="border rounded-lg px-3 py-2 text-sm uppercase">
+  <!-- MODAL TAMBAH PESERTA BARU LENGKAP (SESUAI KOLOM DataKary) -->
+  <div id="modalNewParticipant" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <form onsubmit="submitNewParticipant(event)" class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 my-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Tambah Peserta Baru ke DataKary</h3>
+          <p class="text-[11px] text-slate-500">Nomor urut otomatis dibuat mulai 2001+ dan langsung tercatat ScanREG</p>
+        </div>
+        <button type="button" onclick="closeNewParticipantModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">×</button>
       </div>
-      <input type="text" id="newDept" placeholder="Departemen / Instansi" class="w-full border rounded-lg px-3 py-2 text-sm uppercase">
-      <input type="text" id="newLokasi" placeholder="Lokasi MCU" class="w-full border rounded-lg px-3 py-2 text-sm uppercase">
-      <div class="flex justify-end gap-2">
-        <button onclick="closeNewParticipantModal()" class="px-4 py-2 rounded-lg text-sm bg-slate-200">Batal</button>
-        <button onclick="submitNewParticipant()" class="px-4 py-2 rounded-lg text-sm bg-blue-600 text-white font-bold">Simpan & ScanREG</button>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">NIK_ *</label>
+          <input type="text" id="newNIK" required placeholder="Nomor Induk / KTP / NRP" class="w-full border rounded-lg px-3 py-2 font-mono">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nama_ *</label>
+          <input type="text" id="newNama" required placeholder="NAMA LENGKAP PESERTA" class="w-full border rounded-lg px-3 py-2 uppercase">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Kelamin (JK_) *</label>
+          <select id="newJK" required class="w-full border rounded-lg px-3 py-2 bg-white">
+            <option value="">-- Pilih JK --</option>
+            <option value="L">Laki-laki (L)</option>
+            <option value="P">Perempuan (P)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tgl_Lahir_ *</label>
+          <input type="date" id="newTglLahir" required class="w-full border rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Paket_ *</label>
+          <select id="newPaket" required class="w-full border rounded-lg px-3 py-2 bg-white font-bold"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi_ *</label>
+          <input type="text" id="newLokasi" required placeholder="Contoh: PACIRAN / PAYAMAN" class="w-full border rounded-lg px-3 py-2 uppercase">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Departement_</label>
+          <input type="text" id="newDept" placeholder="Contoh: DINKES LAMONGAN" class="w-full border rounded-lg px-3 py-2 uppercase">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">No_Reg_</label>
+          <input type="text" id="newNoReg" placeholder="Opsional" class="w-full border rounded-lg px-3 py-2 uppercase">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Status MCU</label>
+          <select id="newStatusMCU" class="w-full border rounded-lg px-3 py-2 bg-white font-semibold">
+            <option value="Baru">Baru</option>
+            <option value="Melengkapi Pemeriksaan">Melengkapi Pemeriksaan</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Keterangan MCU</label>
+          <input type="text" id="newKeterangan" placeholder="Catatan / pengecualian" class="w-full border rounded-lg px-3 py-2">
+        </div>
       </div>
-    </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeNewParticipantModal()" class="px-4 py-2 rounded-lg text-sm bg-slate-200 font-semibold">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Simpan DataKary & ScanREG</button>
+      </div>
+    </form>
   </div>
 
   <script>
@@ -352,10 +448,10 @@
     let currentUser = null;
     let appState = null;
     let scanMode = 'reg';
+    let selectedMasterKary = null;
     let html5QrCode = null;
     let cameraActive = false;
 
-    // Definisi Hak Akses Menu per Role
     const ROLE_MENUS = {
       ADMIN: [
         { id: 'scan', label: 'Scan REG/QC' },
@@ -370,12 +466,8 @@
         { id: 'scan', label: 'ScanREG' },
         { id: 'belum-mcu', label: 'Belum MCU' }
       ],
-      DOKTER: [
-        { id: 'pemfis', label: 'Pemfis Dokter' }
-      ],
-      POS_SAMPEL: [
-        { id: 'pos-sampel', label: 'Input Pos Sampel' }
-      ],
+      DOKTER: [{ id: 'pemfis', label: 'Pemfis Dokter' }],
+      POS_SAMPEL: [{ id: 'pos-sampel', label: 'Input Pos Sampel' }],
       QC: [
         { id: 'scan', label: 'Scan QC' },
         { id: 'qc-belum', label: 'QC Blm Kembali' },
@@ -439,14 +531,12 @@
       document.getElementById('badgeRole').textContent = currentUser.role;
 
       const allowedMenus = ROLE_MENUS[currentUser.role] || ROLE_MENUS.REG;
-      const navContainer = document.getElementById('bottomNavContainer');
-      navContainer.innerHTML = allowedMenus.map(m => `
+      document.getElementById('bottomNavContainer').innerHTML = allowedMenus.map(m => `
         <button onclick="switchTab('${m.id}')" id="nav-${m.id}" class="nav-btn flex-1 py-2.5 text-center truncate px-1">
           ${m.label}
         </button>
       `).join('');
 
-      // Atur mode scan default sesuai role
       if (currentUser.role === 'QC') {
         document.getElementById('scanModeSwitcher').classList.add('hidden');
         setScanMode('qc');
@@ -479,7 +569,6 @@
       document.getElementById('statQCBelum').textContent = appState.stats.totalQCBelumKembali;
       document.getElementById('statQCHariIni').textContent = appState.stats.totalQCHariIni;
 
-      // Setup dropdown Pos Sampel
       const cols = appState.config.sampleColumns || [];
       const posSelect = document.getElementById('posJenisSampel');
       posSelect.innerHTML = cols.map(c => `<option value="${c}">${c}</option>`).join('');
@@ -492,6 +581,11 @@
         document.getElementById('badgePosAktif').textContent = 'SEMUA POS';
       }
 
+      // Isi opsi Paket di modal tambah peserta baru
+      const pkgSelect = document.getElementById('newPaket');
+      const pkgs = appState.config.packages || [{ paket: 'A' }];
+      pkgSelect.innerHTML = pkgs.map(p => `<option value="${p.paket}">${p.paket}</option>`).join('');
+
       renderQuickNoteChips();
       renderBelumMCU();
       renderQCBelum();
@@ -502,17 +596,260 @@
       renderUsersList();
     }
 
+    // PENCARIAN NAMA / NIK / NOMOR DI HALAMAN SCANREG
+    function handleScanInputSearch() {
+      if (scanMode === 'qc') {
+        previewQCStatus();
+        return;
+      }
+
+      const q = document.getElementById('scanInput').value.trim().toLowerCase();
+      const dropdown = document.getElementById('regSearchDropdown');
+      const detailCard = document.getElementById('regDetailCard');
+      selectedMasterKary = null;
+
+      if (!q || !appState || !appState.masterList) {
+        dropdown.classList.add('hidden');
+        detailCard.classList.add('hidden');
+        return;
+      }
+
+      // Cek kecocokan persis (misal hasil tembakan barcode scanner NIK atau Nomor)
+      const exactMatch = appState.masterList.find(m =>
+        String(m.nik).toLowerCase() === q || String(m.nomor).toLowerCase() === q
+      );
+      if (exactMatch) {
+        selectParticipantForReg(exactMatch);
+        return;
+      }
+
+      // Filter berdasarkan Nama, NIK, atau Nomor
+      const matches = appState.masterList.filter(m =>
+        String(m.nama).toLowerCase().includes(q) ||
+        String(m.nik).toLowerCase().includes(q) ||
+        String(m.nomor).toLowerCase().includes(q)
+      ).slice(0, 15);
+
+      dropdown.classList.remove('hidden');
+      if (matches.length === 0) {
+        detailCard.classList.add('hidden');
+        dropdown.innerHTML = `
+          <div class="p-3.5 text-center space-y-2 bg-amber-50">
+            <p class="text-xs font-semibold text-amber-900">Peserta "${document.getElementById('scanInput').value}" tidak ditemukan di DataKary.</p>
+            <button type="button" onclick="openNewParticipantModalPrefilled()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow">
+              + Tambah Peserta Baru Sekarang
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      dropdown.innerHTML = matches.map((m, idx) => `
+        <button type="button" onclick='selectParticipantByNikOrNo("${m.nik}", "${m.nomor}")'
+          class="w-full text-left p-2.5 hover:bg-blue-50 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-xs text-slate-900">${m.nama}</div>
+            <div class="text-[11px] text-slate-500 font-mono">No.${m.nomor} | NIK: ${m.nik || '-'} | TTL: ${m.tglLahir || '-'}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${m.sudahPernahReg ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+            ${m.sudahPernahReg ? 'Sudah REG' : 'Belum MCU'}
+          </span>
+        </button>
+      `).join('');
+    }
+
+    function selectParticipantByNikOrNo(nik, nomor) {
+      const found = (appState.masterList || []).find(m =>
+        (nik && String(m.nik) === String(nik)) || (nomor && String(m.nomor) === String(nomor))
+      );
+      if (found) selectParticipantForReg(found);
+    }
+
+    function selectParticipantForReg(kary) {
+      selectedMasterKary = kary;
+      document.getElementById('regSearchDropdown').classList.add('hidden');
+      document.getElementById('scanInput').value = kary.nik || kary.nomor;
+
+      // Tampilkan semua detail kolom DataKary untuk verifikasi petugas
+      document.getElementById('regDetailCard').classList.remove('hidden');
+      document.getElementById('verifNama').textContent = kary.nama || '-';
+      document.getElementById('verifNomor').textContent = kary.nomor || '-';
+      document.getElementById('verifNIK').textContent = kary.nik || '-';
+      document.getElementById('verifJK').textContent = kary.jk || '-';
+      document.getElementById('verifTglLahir').textContent = kary.tglLahir || '(Kosong)';
+      document.getElementById('verifPaket').textContent = kary.paket || 'A';
+      document.getElementById('verifNoReg').textContent = kary.noReg || '-';
+      document.getElementById('verifDept').textContent = kary.departement || '-';
+      document.getElementById('verifLokasi').textContent = kary.lokasi || '-';
+
+      const badge = document.getElementById('verifStatusBadge');
+      const statusSel = document.getElementById('regStatusMCU');
+      if (kary.sudahPernahReg) {
+        badge.textContent = 'Pernah REG Sebelumnya';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800';
+        statusSel.value = 'Melengkapi Pemeriksaan';
+      } else {
+        badge.textContent = 'Belum MCU';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800';
+        statusSel.value = 'Baru';
+      }
+    }
+
+    function appendRegKet(text) {
+      const inp = document.getElementById('regKeteranganMCU');
+      const cur = inp.value.trim();
+      if (!cur.toLowerCase().includes(text.toLowerCase())) {
+        inp.value = cur ? `${cur}; ${text}` : text;
+      }
+    }
+
+    function openNewParticipantModalPrefilled() {
+      const raw = document.getElementById('scanInput').value.trim();
+      openNewParticipantModal();
+      if (/^\d+$/.test(raw)) {
+        document.getElementById('newNIK').value = raw;
+        document.getElementById('newNama').value = '';
+      } else {
+        document.getElementById('newNama').value = raw.toUpperCase();
+        document.getElementById('newNIK').value = '';
+      }
+    }
+
+    function previewQCStatus() {
+      const kode = document.getElementById('scanInput').value.trim().toUpperCase();
+      const box = document.getElementById('qcSamplePreviewBox');
+      const noteInp = document.getElementById('qcNoteInput');
+
+      if (!kode || !appState) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const found = [...(appState.regList || [])].reverse().find(r =>
+        String(r.id_scanreg).toUpperCase() === kode ||
+        String(r.nomor).toUpperCase() === kode ||
+        String(r.nik).toUpperCase() === kode
+      );
+
+      if (!found) {
+        box.classList.remove('hidden');
+        box.innerHTML = `<span class="text-rose-600 font-bold">Peserta belum ditemukan di ScanREG_</span>`;
+        return;
+      }
+
+      const pkgSamples = (appState.config.paketMap || {})[found.paket] || {};
+      const collected = new Set((found.collectedSamples || []).map(s => s.toUpperCase()));
+      const autoMinus = [];
+      const badges = [];
+
+      (appState.config.sampleColumns || []).forEach(col => {
+        if (Number(pkgSamples[col] || 0) === 1) {
+          if (collected.has(col)) {
+            badges.push(`<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✓ ${col}</span>`);
+          } else {
+            autoMinus.push(`-${col}`);
+            badges.push(`<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">✕ ${col} (Belum di Pos)</span>`);
+          }
+        }
+      });
+
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="font-bold text-slate-800">${found.nama} <span class="text-slate-500 font-normal">(Paket ${found.paket} | ${found.statusMCU})</span></div>
+        ${found.keterangan ? `<div class="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded">Ket. REG: ${found.keterangan}</div>` : ''}
+        <div class="flex flex-wrap gap-1 pt-0.5">${badges.join('') || '<span class="text-slate-400">Tidak ada sampel wajib</span>'}</div>
+      `;
+      noteInp.value = autoMinus.join(', ');
+    }
+
+    async function submitScanForm(e) {
+      e.preventDefault();
+      const kode = document.getElementById('scanInput').value.trim();
+      if (!kode) return;
+      showAlert('Memproses data...', 'bg-slate-200 text-slate-800');
+
+      const payload = scanMode === 'reg'
+        ? {
+            action: 'scanReg',
+            kode: selectedMasterKary ? (selectedMasterKary.nik || selectedMasterKary.nomor) : kode,
+            statusMCU: document.getElementById('regStatusMCU').value,
+            keteranganMCU: document.getElementById('regKeteranganMCU').value,
+            petugas: currentUser.nama
+          }
+        : {
+            action: 'scanQC',
+            kode,
+            note: document.getElementById('qcNoteInput').value,
+            petugas: currentUser.nama
+          };
+
+      const res = await postGAS(payload);
+      if (res.status === 'not_found' && scanMode === 'reg') {
+        openNewParticipantModalPrefilled();
+        return;
+      }
+      if (res.status === 'success') {
+        document.getElementById('scanInput').value = '';
+        document.getElementById('regDetailCard').classList.add('hidden');
+        document.getElementById('regSearchDropdown').classList.add('hidden');
+        document.getElementById('regKeteranganMCU').value = '';
+        document.getElementById('qcNoteInput').value = '';
+        document.getElementById('qcSamplePreviewBox').classList.add('hidden');
+        selectedMasterKary = null;
+      }
+      document.getElementById('scanInput').focus();
+    }
+
+    function setScanMode(mode) {
+      scanMode = mode;
+      const isReg = mode === 'reg';
+      document.getElementById('modeRegBtn').className = isReg ? 'py-2.5 rounded-lg font-bold text-sm bg-blue-600 text-white shadow' : 'py-2.5 rounded-lg font-bold text-sm text-slate-600';
+      document.getElementById('modeQcBtn').className = !isReg ? 'py-2.5 rounded-lg font-bold text-sm bg-indigo-600 text-white shadow' : 'py-2.5 rounded-lg font-bold text-sm text-slate-600';
+      document.getElementById('regOptionsWrapper').classList.toggle('hidden', !isReg);
+      document.getElementById('qcNoteWrapper').classList.toggle('hidden', isReg);
+      if (!isReg) {
+        document.getElementById('regDetailCard').classList.add('hidden');
+        document.getElementById('regSearchDropdown').classList.add('hidden');
+      }
+      document.getElementById('scanInputLabel').textContent = isReg
+        ? 'Cari Nama / NIK / Nomor atau Scan Barcode'
+        : 'Scan Barcode ID Reg / NIK / Nomor Peserta';
+      const btn = document.getElementById('btnSubmitScan');
+      btn.textContent = isReg ? 'Simpan ScanREG' : 'Simpan Scan QC Kembali';
+      btn.className = isReg ? 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow' : 'w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow';
+    }
+
+    async function postGAS(payload) {
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        const cls = json.status === 'success' ? 'bg-emerald-100 text-emerald-800'
+                  : json.status === 'warning' ? 'bg-amber-100 text-amber-800'
+                  : 'bg-red-100 text-red-800';
+        showAlert(json.message, cls);
+        if (json.data) { appState = json.data; renderAll(); }
+        return json;
+      } catch (err) {
+        showAlert('Gagal menghubungi server.', 'bg-red-100 text-red-800');
+        return { status: 'error' };
+      }
+    }
+
     function lookupPeserta(inputId, previewId) {
       const kode = document.getElementById(inputId).value.trim().toUpperCase();
       const box = document.getElementById(previewId);
-      const found = (appState.regList || []).find(r =>
+      const found = [...(appState.regList || [])].reverse().find(r =>
         String(r.id_scanreg).toUpperCase() === kode ||
         String(r.nomor).toUpperCase() === kode ||
         String(r.nik).toUpperCase() === kode
       );
       box.classList.remove('hidden');
       if (found) {
-        box.textContent = `Ditemukan: ${found.nama} (No.${found.nomor} | Paket ${found.paket} | ${found.lokasi})`;
+        box.textContent = `Ditemukan: ${found.nama} (No.${found.nomor} | Paket ${found.paket} | ${found.statusMCU} | ${found.lokasi})`;
         box.className = 'text-xs font-bold text-teal-800 bg-teal-50 px-3 py-2 rounded-lg';
       } else {
         box.textContent = 'Peserta belum ditemukan di daftar ScanREG_!';
@@ -554,51 +891,6 @@
       document.getElementById('posKodeInput').focus();
     }
 
-    async function submitScanForm(e) {
-      e.preventDefault();
-      const kode = document.getElementById('scanInput').value.trim();
-      if (!kode) return;
-      showAlert('Memproses scan...', 'bg-slate-200 text-slate-800');
-      const payload = scanMode === 'reg'
-        ? { action: 'scanReg', kode, petugas: currentUser.nama }
-        : { action: 'scanQC', kode, note: document.getElementById('qcNoteInput').value, petugas: currentUser.nama };
-      await postGAS(payload);
-      document.getElementById('scanInput').value = '';
-      if (scanMode === 'qc') document.getElementById('qcNoteInput').value = '';
-      document.getElementById('scanInput').focus();
-    }
-
-    async function postGAS(payload) {
-      try {
-        const res = await fetch(GAS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const json = await res.json();
-        const cls = json.status === 'success' ? 'bg-emerald-100 text-emerald-800'
-                  : json.status === 'warning' ? 'bg-amber-100 text-amber-800'
-                  : 'bg-red-100 text-red-800';
-        showAlert(json.message, cls);
-        if (json.data) { appState = json.data; renderAll(); }
-        return json;
-      } catch (err) {
-        showAlert('Gagal menghubungi server.', 'bg-red-100 text-red-800');
-        return { status: 'error' };
-      }
-    }
-
-    function setScanMode(mode) {
-      scanMode = mode;
-      const isReg = mode === 'reg';
-      document.getElementById('modeRegBtn').className = isReg ? 'py-2.5 rounded-lg font-bold text-sm bg-blue-600 text-white shadow' : 'py-2.5 rounded-lg font-bold text-sm text-slate-600';
-      document.getElementById('modeQcBtn').className = !isReg ? 'py-2.5 rounded-lg font-bold text-sm bg-indigo-600 text-white shadow' : 'py-2.5 rounded-lg font-bold text-sm text-slate-600';
-      document.getElementById('qcNoteWrapper').classList.toggle('hidden', isReg);
-      const btn = document.getElementById('btnSubmitScan');
-      btn.textContent = isReg ? 'Simpan ScanREG' : 'Simpan Scan QC Kembali';
-      btn.className = isReg ? 'w-full bg-blue-600 text-white font-bold py-3 rounded-xl shadow' : 'w-full bg-indigo-600 text-white font-bold py-3 rounded-xl shadow';
-    }
-
     function renderQuickNoteChips() {
       const container = document.getElementById('quickNoteChips');
       container.innerHTML = '';
@@ -636,8 +928,8 @@
       const rows = (appState.belumMCU || []).filter(i => String(i.nama).toLowerCase().includes(q) || String(i.nik).toLowerCase().includes(q) || String(i.lokasi).toLowerCase().includes(q));
       document.getElementById('tbodyBelumMCU').innerHTML = rows.slice(0, 100).map(r => `
         <tr><td class="p-2 font-mono text-xs">${r.nomor}</td><td class="p-2 font-mono text-xs">${r.nik}</td><td class="p-2 font-semibold">${r.nama}</td>
-        <td class="p-2 text-xs">${r.lokasi}</td><td class="p-2 font-bold">${r.paket}</td>
-        <td class="p-2 text-right"><button onclick="postGAS({action:'scanReg',kode:'${r.nik || r.nomor}',petugas:currentUser.nama})" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Scan Hadir</button></td></tr>
+        <td class="p-2 text-xs">${r.tglLahir || '-'}</td><td class="p-2 text-xs">${r.lokasi}</td><td class="p-2 font-bold">${r.paket}</td>
+        <td class="p-2 text-right"><button onclick='switchTab("scan");setScanMode("reg");selectParticipantByNikOrNo("${r.nik}","${r.nomor}")' class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Pilih & Verifikasi</button></td></tr>
       `).join('');
     }
 
@@ -646,8 +938,8 @@
       const rows = (appState.qcBelumKembali || []).filter(i => String(i.nama).toLowerCase().includes(q) || String(i.id_scanreg).toLowerCase().includes(q));
       document.getElementById('tbodyQCBelum').innerHTML = rows.slice(0, 100).map(r => `
         <tr><td class="p-2 font-mono text-xs text-indigo-700 font-bold">${r.id_scanreg}</td><td class="p-2 font-mono text-xs">${r.nomor} / ${r.nik}</td>
-        <td class="p-2 font-semibold">${r.nama}</td><td class="p-2 text-xs">${r.lokasi}</td>
-        <td class="p-2 text-right"><button onclick="switchTab('scan');setScanMode('qc');document.getElementById('scanInput').value='${r.id_scanreg}'" class="bg-indigo-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Proses QC</button></td></tr>
+        <td class="p-2 font-semibold">${r.nama}</td><td class="p-2 text-xs">${r.statusMCU}</td><td class="p-2 text-xs">${r.lokasi}</td>
+        <td class="p-2 text-right"><button onclick="switchTab('scan');setScanMode('qc');document.getElementById('scanInput').value='${r.id_scanreg}';previewQCStatus();" class="bg-indigo-600 text-white px-2.5 py-1 rounded text-xs font-semibold">Proses QC</button></td></tr>
       `).join('');
     }
 
@@ -722,18 +1014,30 @@
 
     function openNewParticipantModal() { document.getElementById('modalNewParticipant').classList.replace('hidden', 'flex'); }
     function closeNewParticipantModal() { document.getElementById('modalNewParticipant').classList.replace('flex', 'hidden'); }
-    async function submitNewParticipant() {
-      const nama = document.getElementById('newNama').value.trim();
-      if (!nama) return;
+
+    async function submitNewParticipant(e) {
+      e.preventDefault();
       closeNewParticipantModal();
-      await postGAS({
+      showAlert('Menyimpan peserta baru ke DataKary & ScanREG...', 'bg-slate-200 text-slate-800');
+      const res = await postGAS({
         action: 'addNewParticipantAndScan',
-        nama, nik: document.getElementById('newNIK').value.trim(), jk: document.getElementById('newJK').value,
-        paket: document.getElementById('newPaket').value.trim().toUpperCase() || 'A',
-        departement: document.getElementById('newDept').value.trim().toUpperCase(),
+        nik: document.getElementById('newNIK').value.trim(),
+        nama: document.getElementById('newNama').value.trim().toUpperCase(),
+        jk: document.getElementById('newJK').value,
+        tglLahir: document.getElementById('newTglLahir').value,
+        paket: document.getElementById('newPaket').value,
         lokasi: document.getElementById('newLokasi').value.trim().toUpperCase(),
+        departement: document.getElementById('newDept').value.trim().toUpperCase(),
+        noReg: document.getElementById('newNoReg').value.trim().toUpperCase(),
+        statusMCU: document.getElementById('newStatusMCU').value,
+        keteranganMCU: document.getElementById('newKeterangan').value.trim(),
         petugas: currentUser.nama
       });
+      if (res.status === 'success') {
+        e.target.reset();
+        document.getElementById('scanInput').value = '';
+        document.getElementById('regSearchDropdown').classList.add('hidden');
+      }
     }
 
     function exportRekapCSV() {
@@ -766,6 +1070,7 @@
         html5QrCode = new Html5Qrcode(readerId);
         html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } }, (txt) => {
           document.getElementById(targetInputId).value = txt;
+          handleScanInputSearch();
         }).then(() => { cameraActive = true; }).catch(() => alert('Kamera tidak tersedia.'));
       }
     }
@@ -776,57 +1081,6 @@
       box.className = `p-3 rounded-xl text-sm font-semibold shadow-sm ${cls}`;
       box.classList.remove('hidden');
     }
-
-    // Panggil previewQCStatus otomatis saat input barcode QC berubah
-document.getElementById('scanInput').addEventListener('input', () => {
-  if (scanMode === 'qc') previewQCStatus();
-});
-
-function previewQCStatus() {
-  const kode = document.getElementById('scanInput').value.trim().toUpperCase();
-  const box = document.getElementById('qcSamplePreviewBox');
-  const noteInp = document.getElementById('qcNoteInput');
-
-  if (!kode || !appState) {
-    box.classList.add('hidden');
-    return;
-  }
-
-  const found = (appState.regList || []).find(r =>
-    String(r.id_scanreg).toUpperCase() === kode ||
-    String(r.nomor).toUpperCase() === kode ||
-    String(r.nik).toUpperCase() === kode
-  );
-
-  if (!found) {
-    box.classList.remove('hidden');
-    box.innerHTML = `<span class="text-rose-600 font-bold">Peserta belum ditemukan di ScanREG_</span>`;
-    return;
-  }
-
-  const pkgSamples = (appState.config.paketMap || {})[found.paket] || {};
-  const collected = new Set((found.collectedSamples || []).map(s => s.toUpperCase()));
-  const autoMinus = [];
-  const badges = [];
-
-  (appState.config.sampleColumns || []).forEach(col => {
-    if (Number(pkgSamples[col] || 0) === 1) {
-      if (collected.has(col)) {
-        badges.push(`<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✓ ${col}</span>`);
-      } else {
-        autoMinus.push(`-${col}`);
-        badges.push(`<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">✕ ${col} (Belum di Pos)</span>`);
-      }
-    }
-  });
-
-  box.classList.remove('hidden');
-  box.innerHTML = `
-    <div class="font-bold text-slate-800">${found.nama} <span class="text-slate-500 font-normal">(Paket ${found.paket})</span></div>
-    <div class="flex flex-wrap gap-1 pt-0.5">${badges.join('') || '<span class="text-slate-400">Tidak ada sampel wajib</span>'}</div>
-  `;
-  noteInp.value = autoMinus.join(', ');
-}
   </script>
 </body>
 </html>
