@@ -313,6 +313,77 @@
         </div>
       </section>
 
+      <!-- TAB: DAFTAR SUDAH SCANREG -->
+<section id="tab-sudah-reg" class="tab-panel hidden space-y-3">
+  <div class="bg-white rounded-2xl shadow-sm p-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="font-bold text-base text-slate-800">Daftar Peserta Sudah ScanREG_</h2>
+        <p class="text-xs text-slate-500" id="countSudahRegLabel">Menampilkan 0 peserta</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <select id="filterTglSudahReg" onchange="renderSudahReg()" class="border rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-50">
+          <option value="ALL">Semua Tanggal</option>
+          <option value="TODAY">Hari Ini Saja</option>
+        </select>
+        <input type="text" id="searchSudahReg" oninput="renderSudahReg()" placeholder="Cari Nama / NIK / ID Reg / Lokasi..."
+          class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs sm:text-sm border-collapse">
+        <thead>
+          <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <th class="p-2.5">ID Reg</th>
+            <th class="p-2.5">No / NIK</th>
+            <th class="p-2.5">Nama Peserta</th>
+            <th class="p-2.5">Tgl & Jam</th>
+            <th class="p-2.5">Lokasi / Paket</th>
+            <th class="p-2.5">StatusMCU & Ket</th>
+            <th class="p-2.5 text-center">Status QC</th>
+          </tr>
+        </thead>
+        <tbody id="tbodySudahReg" class="divide-y"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- TAB: DAFTAR SUDAH QC KEMBALI -->
+<section id="tab-sudah-qc" class="tab-panel hidden space-y-3">
+  <div class="bg-white rounded-2xl shadow-sm p-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <div>
+        <h2 class="font-bold text-base text-slate-800">Daftar Peserta Sudah Scan QC Kembali (QC_)</h2>
+        <p class="text-xs text-slate-500" id="countSudahQCLabel">Menampilkan 0 peserta</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <select id="filterTglSudahQC" onchange="renderSudahQC()" class="border rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-50">
+          <option value="ALL">Semua Tanggal</option>
+          <option value="TODAY">Hari Ini Saja</option>
+        </select>
+        <input type="text" id="searchSudahQC" oninput="renderSudahQC()" placeholder="Cari Nama / NIK / ID QC / Lokasi..."
+          class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs sm:text-sm border-collapse">
+        <thead>
+          <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
+            <th class="p-2.5">ID QC / Reg</th>
+            <th class="p-2.5">No / NIK</th>
+            <th class="p-2.5">Nama Peserta</th>
+            <th class="p-2.5">Tgl & Jam QC</th>
+            <th class="p-2.5">Lokasi / Paket</th>
+            <th class="p-2.5">NOTE_ QC</th>
+          </tr>
+        </thead>
+        <tbody id="tbodySudahQC" class="divide-y"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
       <!-- TAB: REKAP HARIAN -->
       <section id="tab-rekap" class="tab-panel hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm p-4">
@@ -453,27 +524,39 @@
     let cameraActive = false;
 
     const ROLE_MENUS = {
-      ADMIN: [
-        { id: 'scan', label: 'Scan REG/QC' },
-        { id: 'pemfis', label: 'Pemfis Dokter' },
-        { id: 'pos-sampel', label: 'Pos Sampel' },
-        { id: 'belum-mcu', label: 'Belum MCU' },
-        { id: 'qc-belum', label: 'QC Blm Kembali' },
-        { id: 'rekap', label: 'Rekap Harian' },
-        { id: 'config', label: 'Admin Config' }
-      ],
-      REG: [
-        { id: 'scan', label: 'ScanREG' },
-        { id: 'belum-mcu', label: 'Belum MCU' }
-      ],
-      DOKTER: [{ id: 'pemfis', label: 'Pemfis Dokter' }],
-      POS_SAMPEL: [{ id: 'pos-sampel', label: 'Input Pos Sampel' }],
-      QC: [
-        { id: 'scan', label: 'Scan QC' },
-        { id: 'qc-belum', label: 'QC Blm Kembali' },
-        { id: 'rekap', label: 'Rekap Harian' }
-      ]
-    };
+  ADMIN: [
+    { id: 'scan', label: 'Scan' },
+    { id: 'sudah-reg', label: 'Sudah REG' },
+    { id: 'sudah-qc', label: 'Sudah QC' },
+    { id: 'pemfis', label: 'Pemfis' },
+    { id: 'pos-sampel', label: 'Pos Sampel' },
+    { id: 'belum-mcu', label: 'Belum MCU' },
+    { id: 'qc-belum', label: 'QC Blm Kembali' },
+    { id: 'rekap', label: 'Rekap Harian' },
+    { id: 'config', label: 'Config' }
+  ],
+  REG: [
+    { id: 'scan', label: 'ScanREG' },
+    { id: 'sudah-reg', label: 'Sudah REG' },
+    { id: 'sudah-qc', label: 'Sudah QC' },
+    { id: 'belum-mcu', label: 'Belum MCU' }
+  ],
+  DOKTER: [
+    { id: 'pemfis', label: 'Pemfis Dokter' },
+    { id: 'sudah-reg', label: 'Sudah REG' }
+  ],
+  POS_SAMPEL: [
+    { id: 'pos-sampel', label: 'Input Pos Sampel' },
+    { id: 'sudah-reg', label: 'Sudah REG' }
+  ],
+  QC: [
+    { id: 'scan', label: 'Scan QC' },
+    { id: 'sudah-reg', label: 'Sudah REG' },
+    { id: 'sudah-qc', label: 'Sudah QC' },
+    { id: 'qc-belum', label: 'QC Blm Kembali' },
+    { id: 'rekap', label: 'Rekap Harian' }
+  ]
+};
 
     window.onload = () => {
       const savedUser = localStorage.getItem('isystem_mcu_user');
@@ -594,7 +677,81 @@
       renderLogSampelList();
       renderConfigTable();
       renderUsersList();
+      renderSudahReg();
+      renderSudahQC();
     }
+
+    function renderSudahReg() {
+  if (!appState) return;
+  const q = (document.getElementById('searchSudahReg').value || '').toLowerCase();
+  const tglFilter = document.getElementById('filterTglSudahReg').value;
+
+  const rows = (appState.regList || []).filter(r => {
+    const matchTgl = tglFilter === 'ALL' || r.tglMCU === appState.today;
+    const matchText =
+      String(r.nama).toLowerCase().includes(q) ||
+      String(r.nik).toLowerCase().includes(q) ||
+      String(r.nomor).toLowerCase().includes(q) ||
+      String(r.id_scanreg).toLowerCase().includes(q) ||
+      String(r.lokasi).toLowerCase().includes(q);
+    return matchTgl && matchText;
+  });
+
+  document.getElementById('countSudahRegLabel').textContent = `Menampilkan ${rows.length} dari ${appState.regList.length} data ScanREG_`;
+
+  document.getElementById('tbodySudahReg').innerHTML = rows.slice(0, 150).map(r => `
+    <tr class="hover:bg-slate-50">
+      <td class="p-2.5 font-mono text-xs font-bold text-blue-700">${r.id_scanreg}</td>
+      <td class="p-2.5 font-mono text-xs">${r.nomor} <span class="block text-slate-400">${r.nik || '-'}</span></td>
+      <td class="p-2.5 font-semibold text-slate-900">${r.nama} <span class="block text-[11px] font-normal text-slate-400">Petugas: ${r.petugas || '-'}</span></td>
+      <td class="p-2.5 text-xs">${r.tglMCU} <span class="block font-mono text-slate-500">${r.jamReg || ''}</span></td>
+      <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-blue-700">Paket ${r.paket}</span></td>
+      <td class="p-2.5 text-xs">
+        <span class="px-2 py-0.5 rounded font-semibold ${r.statusMCU === 'Baru' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}">${r.statusMCU}</span>
+        ${r.keterangan ? `<span class="block text-[11px] text-slate-500 mt-0.5">${r.keterangan}</span>` : ''}
+      </td>
+      <td class="p-2.5 text-center">
+        ${r.sudahQC
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Sudah QC</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Belum QC</span>'}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderSudahQC() {
+  if (!appState) return;
+  const q = (document.getElementById('searchSudahQC').value || '').toLowerCase();
+  const tglFilter = document.getElementById('filterTglSudahQC').value;
+
+  const rows = (appState.qcList || []).filter(r => {
+    const matchTgl = tglFilter === 'ALL' || r.tglQC === appState.today;
+    const matchText =
+      String(r.nama).toLowerCase().includes(q) ||
+      String(r.nik).toLowerCase().includes(q) ||
+      String(r.nomor).toLowerCase().includes(q) ||
+      String(r.id_QC).toLowerCase().includes(q) ||
+      String(r.id_scanreg).toLowerCase().includes(q) ||
+      String(r.lokasi).toLowerCase().includes(q);
+    return matchTgl && matchText;
+  });
+
+  document.getElementById('countSudahQCLabel').textContent = `Menampilkan ${rows.length} dari ${appState.qcList.length} data QC_`;
+
+  document.getElementById('tbodySudahQC').innerHTML = rows.slice(0, 150).map(r => `
+    <tr class="hover:bg-slate-50">
+      <td class="p-2.5 font-mono text-xs">
+        <strong class="text-emerald-700">${r.id_QC}</strong>
+        <span class="block text-[11px] text-slate-400">Reg: ${r.id_scanreg}</span>
+      </td>
+      <td class="p-2.5 font-mono text-xs">${r.nomor} <span class="block text-slate-400">${r.nik || '-'}</span></td>
+      <td class="p-2.5 font-semibold text-slate-900">${r.nama}</td>
+      <td class="p-2.5 text-xs">${r.tglQC} <span class="block font-mono text-slate-500">${r.jamQC || ''}</span></td>
+      <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-indigo-700">Paket ${r.paket}</span></td>
+      <td class="p-2.5 text-xs font-semibold ${r.note ? 'text-rose-700' : 'text-emerald-700'}">${r.note || 'Lengkap'}</td>
+    </tr>
+  `).join('');
+}
 
     // PENCARIAN NAMA / NIK / NOMOR DI HALAMAN SCANREG
     function handleScanInputSearch() {
