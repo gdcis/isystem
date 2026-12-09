@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iSystem MCU — Scan Kehadiran & QC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 pb-24">
+
+  <!-- Header -->
+  <header class="bg-blue-700 text-white shadow sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="font-bold text-lg tracking-tight">iSystem MCU Scanner</h1>
+        <p class="text-xs text-blue-100" id="headerDate">Memuat data...</p>
+      </div>
+      <button onclick="loadData()" class="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-400">
+        Refresh Data
+      </button>
+    </div>
+
+    <!-- Ringkasan Statistik -->
+    <div class="bg-blue-800/80 border-t border-blue-600">
+      <div class="max-w-6xl mx-auto px-4 py-2 grid grid-cols-4 gap-2 text-center text-xs">
+        <div>
+          <span class="text-blue-200 block">Sudah REG</span>
+          <strong class="text-base" id="statReg">-</strong>
+        </div>
+        <div>
+          <span class="text-blue-200 block">Belum MCU</span>
+          <strong class="text-base text-amber-300" id="statBelumMCU">-</strong>
+        </div>
+        <div>
+          <span class="text-blue-200 block">QC Blm Kembali</span>
+          <strong class="text-base text-rose-300" id="statQCBelum">-</strong>
+        </div>
+        <div>
+          <span class="text-blue-200 block">QC Hari Ini</span>
+          <strong class="text-base text-emerald-300" id="statQCHariIni">-</strong>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Alert Global -->
+  <div class="max-w-6xl mx-auto px-4 mt-3">
+    <div id="alertBox" class="hidden p-3 rounded-xl text-sm font-semibold shadow-sm"></div>
+  </div>
+
+  <!-- KONTEN UTAMA -->
+  <main class="max-w-6xl mx-auto px-4 mt-4">
+
+    <!-- TAB 1: SCANNER (REG & QC) -->
+    <section id="tab-scan" class="tab-panel space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm p-5 max-w-xl mx-auto">
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-4">
+          <button id="modeRegBtn" onclick="setScanMode('reg')" class="py-2.5 rounded-lg font-bold text-sm bg-blue-600 text-white shadow">
+            1. ScanREG (Hadir)
+          </button>
+          <button id="modeQcBtn" onclick="setScanMode('qc')" class="py-2.5 rounded-lg font-bold text-sm text-slate-600">
+            2. Scan QC Kembali
+          </button>
+        </div>
+
+        <!-- Kamera Scanner -->
+        <div class="mb-3">
+          <div id="reader" class="w-full rounded-xl overflow-hidden border bg-black"></div>
+          <div class="flex justify-end mt-2">
+            <button type="button" onclick="toggleCamera()" id="btnCamToggle" class="text-xs text-blue-600 font-semibold hover:underline">
+              Aktifkan Kamera HP / Webcam
+            </button>
+          </div>
+        </div>
+
+        <!-- Form Input Barcode / Manual -->
+        <form onsubmit="submitScanForm(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Scan Barcode (NIK / Nomor / ID ScanREG)</label>
+            <input type="text" id="scanInput" placeholder="Arahkan scanner ke barcode..." autocomplete="off"
+              class="w-full border-2 border-slate-300 focus:border-blue-600 rounded-xl px-4 py-3 text-base font-mono focus:outline-none">
+          </div>
+
+          <!-- Khusus Mode QC: Input NOTE_ + Quick Chips -->
+          <div id="qcNoteWrapper" class="hidden space-y-2 bg-indigo-50 p-3 rounded-xl border border-indigo-100">
+            <label class="block text-xs font-bold text-indigo-900">NOTE_ QC (Pengurangan Sampel / Catatan)</label>
+            <input type="text" id="qcNoteInput" placeholder="Contoh: -THORAX atau -EDTA"
+              class="w-full border border-indigo-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <div class="flex flex-wrap gap-1.5 items-center">
+              <span class="text-[11px] text-indigo-700 font-medium">Klik untuk kurangi sampel:</span>
+              <div id="quickNoteChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <button type="submit" id="btnSubmitScan" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow">
+            Simpan ScanREG
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: BELUM_MCU -->
+    <section id="tab-belum-mcu" class="tab-panel hidden space-y-3">
+      <div class="bg-white rounded-2xl shadow-sm p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h2 class="font-bold text-base text-slate-800">Daftar Peserta BELUM_MCU</h2>
+          <div class="flex gap-2">
+            <input type="text" id="searchBelumMCU" oninput="renderBelumMCU()" placeholder="Cari Nama / NIK / Lokasi..."
+              class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
+            <button onclick="openNewParticipantModal()" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">
+              + Peserta Baru
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
+                <th class="p-2.5">No</th>
+                <th class="p-2.5">NIK</th>
+                <th class="p-2.5">Nama</th>
+                <th class="p-2.5">Lokasi / Dept</th>
+                <th class="p-2.5">Paket</th>
+                <th class="p-2.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBelumMCU" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QC_BELUM_KEMBALI -->
+    <section id="tab-qc-belum" class="tab-panel hidden space-y-3">
+      <div class="bg-white rounded-2xl shadow-sm p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <h2 class="font-bold text-base text-slate-800">Daftar QC_BELUM_KEMBALI</h2>
+          <input type="text" id="searchQCBelum" oninput="renderQCBelum()" placeholder="Cari Nama / ID Reg / Lokasi..."
+            class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
+                <th class="p-2.5">ID Reg</th>
+                <th class="p-2.5">No / NIK</th>
+                <th class="p-2.5">Nama</th>
+                <th class="p-2.5">Lokasi</th>
+                <th class="p-2.5">Tgl MCU</th>
+                <th class="p-2.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyQCBelum" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: REKAP HARIAN -->
+    <section id="tab-rekap" class="tab-panel hidden space-y-4">
+      <!-- Kartu Akumulasi Sampel Hari Ini -->
+      <div class="bg-white rounded-2xl shadow-sm p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-base text-slate-800">Total Sampel Terkolek Hari Ini</h2>
+          <button onclick="exportRekapCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+            Export CSV Rekap
+          </button>
+        </div>
+        <div id="sampleSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Tabel Rekap Harian -->
+      <div class="bg-white rounded-2xl shadow-sm p-4">
+        <h3 class="font-bold text-sm text-slate-700 mb-3">Rincian QC Hari Ini</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm" id="tableRekap">
+            <thead id="theadRekap"></thead>
+            <tbody id="tbodyRekap" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADMIN CONFIG SAMPEL & PAKET -->
+    <section id="tab-config" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm p-5 max-w-3xl mx-auto">
+        <h2 class="font-bold text-base text-slate-800 mb-1">Konfigurasi Sampel MCU (MasterPaket)</h2>
+        <p class="text-xs text-slate-500 mb-4">Tentukan jenis sampel yang dikolek pada masing-masing paket MCU. Nilai 1 = dikolek, 0 = tidak dikolek.</p>
+
+        <div class="flex gap-2 mb-4">
+          <input type="text" id="newSampleColName" placeholder="Nama sampel baru (misal: URINE)"
+            class="border rounded-lg px-3 py-2 text-sm flex-1 uppercase">
+          <button onclick="addSampleColumn()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-bold">
+            + Tambah Sampel
+          </button>
+          <button onclick="addPackageRow()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold">
+            + Tambah Paket
+          </button>
+        </div>
+
+        <div class="overflow-x-auto mb-4">
+          <table class="w-full text-left border text-sm" id="configTable"></table>
+        </div>
+
+        <button onclick="saveMasterPaketConfig()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl">
+          Simpan Konfigurasi Sampel
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Peserta Baru -->
+  <div id="modalNewParticipant" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3">
+      <h3 class="font-bold text-base">Daftar Peserta Baru (Auto No. Urut 2001+)</h3>
+      <input type="text" id="newNama" placeholder="Nama Lengkap *" class="w-full border rounded-lg px-3 py-2 text-sm uppercase">
+      <input type="text" id="newNIK" placeholder="NIK / Kode Peserta" class="w-full border rounded-lg px-3 py-2 text-sm">
+      <div class="grid grid-cols-2 gap-2">
+        <select id="newJK" class="border rounded-lg px-3 py-2 text-sm">
+          <option value="L">Laki-laki (L)</option>
+          <option value="P">Perempuan (P)</option>
+        </select>
+        <input type="text" id="newPaket" value="A" placeholder="Paket (A/B)" class="border rounded-lg px-3 py-2 text-sm uppercase">
+      </div>
+      <input type="text" id="newDept" placeholder="Departemen / Instansi" class="w-full border rounded-lg px-3 py-2 text-sm uppercase">
+      <input type="text" id="newLokasi" placeholder="Lokasi MCU" class="w-full border rounded-lg px-3 py-2 text-sm uppercase">
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeNewParticipantModal()" class="px-4 py-2 rounded-lg text-sm bg-slate-200">Batal</button>
+        <button onclick="submitNewParticipant()" class="px-4 py-2 rounded-lg text-sm bg-blue-600 text-white font-bold">Simpan & ScanREG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation (Gaya AppSheet) -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t shadow-lg z-30">
+    <div class="max-w-6xl mx-auto grid grid-cols-5 text-[11px] font-semibold text-slate-600">
+      <button onclick="switchTab('scan')" id="nav-scan" class="nav-btn py-2.5 text-blue-600 border-t-2 border-blue-600">Scan</button>
+      <button onclick="switchTab('belum-mcu')" id="nav-belum-mcu" class="nav-btn py-2.5">Belum MCU</button>
+      <button onclick="switchTab('qc-belum')" id="nav-qc-belum" class="nav-btn py-2.5">QC Blm Kembali</button>
+      <button onclick="switchTab('rekap')" id="nav-rekap" class="nav-btn py-2.5">Rekap Harian</button>
+      <button onclick="switchTab('config')" id="nav-config" class="nav-btn py-2.5">Config Sampel</button>
+    </div>
+  </nav>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxHllrhgvUCPnsIQ86OGVQbfgYIxPl4bmujFlCfYRQGIShevCX8U6dslmbb9iEAT0lacQ/exec';
+    let appState = null;
+    let scanMode = 'reg';
+    let html5QrCode = null;
+    let cameraActive = false;
+
+    window.onload = () => {
+      loadData();
+      document.getElementById('scanInput').focus();
+    };
+
+    async function loadData() {
+      try {
+        const res = await fetch(`${GAS_URL}?action=getAllData`);
+        const json = await res.json();
+        if (json.status === 'success') {
+          appState = json;
+          renderAll();
+        }
+      } catch (err) {
+        showAlert('Gagal memuat data dari Google Sheets.', 'bg-red-100 text-red-800');
+      }
+    }
+
+    function renderAll() {
+      if (!appState) return;
+      document.getElementById('headerDate').textContent = `Tanggal Aktif: ${appState.today}`;
+      document.getElementById('statReg').textContent = appState.stats.totalScanReg;
+      document.getElementById('statBelumMCU').textContent = appState.stats.totalBelumMCU;
+      document.getElementById('statQCBelum').textContent = appState.stats.totalQCBelumKembali;
+      document.getElementById('statQCHariIni').textContent = appState.stats.totalQCHariIni;
+
+      renderQuickNoteChips();
+      renderBelumMCU();
+      renderQCBelum();
+      renderRekapHarian();
+      renderConfigTable();
+    }
+
+    function setScanMode(mode) {
+      scanMode = mode;
+      const isReg = mode === 'reg';
+      document.getElementById('modeRegBtn').className = isReg
+        ? 'py-2.5 rounded-lg font-bold text-sm bg-blue-600 text-white shadow'
+        : 'py-2.5 rounded-lg font-bold text-sm text-slate-600';
+      document.getElementById('modeQcBtn').className = !isReg
+        ? 'py-2.5 rounded-lg font-bold text-sm bg-indigo-600 text-white shadow'
+        : 'py-2.5 rounded-lg font-bold text-sm text-slate-600';
+      document.getElementById('qcNoteWrapper').classList.toggle('hidden', isReg);
+      const btn = document.getElementById('btnSubmitScan');
+      btn.textContent = isReg ? 'Simpan ScanREG' : 'Simpan Scan QC Kembali';
+      btn.className = isReg
+        ? 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow'
+        : 'w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow';
+      document.getElementById('scanInput').focus();
+    }
+
+    function renderQuickNoteChips() {
+      const container = document.getElementById('quickNoteChips');
+      container.innerHTML = '';
+      (appState.config.sampleColumns || []).forEach(col => {
+        const tag = `-${col.toUpperCase()}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = tag;
+        btn.className = 'px-2.5 py-1 rounded-md bg-white border border-indigo-300 text-indigo-800 text-xs font-bold hover:bg-indigo-100';
+        btn.onclick = () => {
+          const inp = document.getElementById('qcNoteInput');
+          const cur = inp.value.trim();
+          if (!cur.toUpperCase().includes(tag)) {
+            inp.value = cur ? `${cur}, ${tag}` : tag;
+          }
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    async function submitScanForm(e) {
+      e.preventDefault();
+      const kode = document.getElementById('scanInput').value.trim();
+      if (!kode) return;
+      await executeScan(kode);
+    }
+
+    async function executeScan(kode, customNote = null) {
+      showAlert('Memproses data...', 'bg-slate-200 text-slate-800');
+      const payload = scanMode === 'reg'
+        ? { action: 'scanReg', kode: kode }
+        : { action: 'scanQC', kode: kode, note: customNote !== null ? customNote : document.getElementById('qcNoteInput').value };
+
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        const cls = json.status === 'success' ? 'bg-emerald-100 text-emerald-800'
+                  : json.status === 'warning' ? 'bg-amber-100 text-amber-800'
+                  : 'bg-red-100 text-red-800';
+        showAlert(json.message, cls);
+        if (json.data) {
+          appState = json.data;
+          renderAll();
+        }
+      } catch (err) {
+        showAlert('Terjadi kesalahan jaringan.', 'bg-red-100 text-red-800');
+      } finally {
+        document.getElementById('scanInput').value = '';
+        if (scanMode === 'qc') document.getElementById('qcNoteInput').value = '';
+        document.getElementById('scanInput').focus();
+      }
+    }
+
+    function renderBelumMCU() {
+      const q = (document.getElementById('searchBelumMCU').value || '').toLowerCase();
+      const rows = (appState.belumMCU || []).filter(item =>
+        String(item.nama).toLowerCase().includes(q) ||
+        String(item.nik).toLowerCase().includes(q) ||
+        String(item.lokasi).toLowerCase().includes(q)
+      );
+      document.getElementById('tbodyBelumMCU').innerHTML = rows.slice(0, 100).map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono text-xs">${r.nomor}</td>
+          <td class="p-2.5 font-mono text-xs">${r.nik}</td>
+          <td class="p-2.5 font-semibold">${r.nama}</td>
+          <td class="p-2.5 text-xs text-slate-600">${r.lokasi} <span class="block text-[11px] text-slate-400">${r.departement}</span></td>
+          <td class="p-2.5"><span class="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs font-bold">${r.paket}</span></td>
+          <td class="p-2.5 text-right">
+            <button onclick="quickScanReg('${r.nik || r.nomor}')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs font-semibold">
+              Scan Hadir
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function quickScanReg(kode) {
+      scanMode = 'reg';
+      executeScan(kode);
+    }
+
+    function renderQCBelum() {
+      const q = (document.getElementById('searchQCBelum').value || '').toLowerCase();
+      const rows = (appState.qcBelumKembali || []).filter(item =>
+        String(item.nama).toLowerCase().includes(q) ||
+        String(item.id_scanreg).toLowerCase().includes(q) ||
+        String(item.lokasi).toLowerCase().includes(q)
+      );
+      document.getElementById('tbodyQCBelum').innerHTML = rows.slice(0, 100).map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono text-xs text-indigo-700 font-bold">${r.id_scanreg}</td>
+          <td class="p-2.5 font-mono text-xs">${r.nomor} / ${r.nik}</td>
+          <td class="p-2.5 font-semibold">${r.nama}</td>
+          <td class="p-2.5 text-xs text-slate-600">${r.lokasi}</td>
+          <td class="p-2.5 text-xs">${r.tglMCU}</td>
+          <td class="p-2.5 text-right">
+            <button onclick="prepareQCFromList('${r.id_scanreg}')" class="bg-indigo-600 text-white px-2.5 py-1 rounded text-xs font-semibold">
+              Proses QC
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function prepareQCFromList(idScanreg) {
+      switchTab('scan');
+      setScanMode('qc');
+      document.getElementById('scanInput').value = idScanreg;
+      document.getElementById('qcNoteInput').focus();
+    }
+
+    function renderRekapHarian() {
+      const cols = appState.config.sampleColumns || [];
+      const totals = appState.stats.totalSampelHariIni || {};
+
+      document.getElementById('sampleSummaryCards').innerHTML = cols.map(c => `
+        <div class="border rounded-xl p-3 bg-slate-50">
+          <span class="text-xs text-slate-500 font-semibold block">${c}</span>
+          <span class="text-2xl font-extrabold text-blue-700">${totals[c] ?? 0}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('theadRekap').innerHTML = `
+        <tr class="bg-slate-100 text-slate-600 uppercase text-xs">
+          <th class="p-2">Jam</th>
+          <th class="p-2">Nama</th>
+          <th class="p-2">Lokasi</th>
+          <th class="p-2">Paket</th>
+          ${cols.map(c => `<th class="p-2 text-center">${c}</th>`).join('')}
+          <th class="p-2">NOTE_</th>
+        </tr>
+      `;
+
+      document.getElementById('tbodyRekap').innerHTML = (appState.rekapHarian || []).map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2 font-mono text-xs">${r.jamQC}</td>
+          <td class="p-2 font-semibold">${r.nama} <span class="block text-[11px] font-normal text-slate-400">No.${r.nomor} | ${r.nik}</span></td>
+          <td class="p-2 text-xs">${r.lokasi}</td>
+          <td class="p-2 font-bold text-center">${r.paket}</td>
+          ${cols.map(c => {
+            const val = r.samples[c] ?? 0;
+            return `<td class="p-2 text-center font-bold ${val === 0 ? 'text-rose-500 bg-rose-50' : 'text-emerald-700'}">${val}</td>`;
+          }).join('')}
+          <td class="p-2 text-xs font-semibold text-rose-700">${r.note || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ADMIN CONFIG MASTER PAKET
+    function renderConfigTable() {
+      const cols = appState.config.sampleColumns || [];
+      const pkgs = appState.config.packages || [];
+      let html = `<thead><tr class="bg-slate-100"><th class="p-2 border">Paket</th>`;
+      cols.forEach((c, cIdx) => {
+        html += `<th class="p-2 border text-center">${c} <button onclick="removeSampleCol(${cIdx})" class="text-rose-600 ml-1">×</button></th>`;
+      });
+      html += `</tr></thead><tbody>`;
+      pkgs.forEach((p, pIdx) => {
+        html += `<tr><td class="p-2 border font-bold"><input value="${p.paket}" onchange="appState.config.packages[${pIdx}].paket=this.value.toUpperCase()" class="w-16 border px-1 py-0.5 uppercase"></td>`;
+        cols.forEach(c => {
+          const val = p.samples[c] ? 1 : 0;
+          html += `<td class="p-2 border text-center">
+            <input type="checkbox" ${val === 1 ? 'checked' : ''} onchange="appState.config.packages[${pIdx}].samples['${c}']=this.checked?1:0" class="w-4 h-4">
+          </td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody>`;
+      document.getElementById('configTable').innerHTML = html;
+    }
+
+    function addSampleColumn() {
+      const name = document.getElementById('newSampleColName').value.trim().toUpperCase();
+      if (!name || appState.config.sampleColumns.includes(name)) return;
+      appState.config.sampleColumns.push(name);
+      appState.config.packages.forEach(p => p.samples[name] = 1);
+      document.getElementById('newSampleColName').value = '';
+      renderConfigTable();
+    }
+
+    function removeSampleCol(idx) {
+      const colName = appState.config.sampleColumns[idx];
+      appState.config.sampleColumns.splice(idx, 1);
+      appState.config.packages.forEach(p => delete p.samples[colName]);
+      renderConfigTable();
+    }
+
+    function addPackageRow() {
+      const samples = {};
+      appState.config.sampleColumns.forEach(c => samples[c] = 1);
+      appState.config.packages.push({ paket: 'B', samples });
+      renderConfigTable();
+    }
+
+    async function saveMasterPaketConfig() {
+      showAlert('Menyimpan konfigurasi sampel...', 'bg-slate-200 text-slate-800');
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveMasterPaket',
+          sampleColumns: appState.config.sampleColumns,
+          packages: appState.config.packages
+        })
+      });
+      const json = await res.json();
+      showAlert(json.message, 'bg-emerald-100 text-emerald-800');
+      if (json.data) { appState = json.data; renderAll(); }
+    }
+
+    // MODAL PESERTA BARU
+    function openNewParticipantModal() { document.getElementById('modalNewParticipant').classList.replace('hidden', 'flex'); }
+    function closeNewParticipantModal() { document.getElementById('modalNewParticipant').classList.replace('flex', 'hidden'); }
+
+    async function submitNewParticipant() {
+      const nama = document.getElementById('newNama').value.trim();
+      if (!nama) return alert('Nama wajib diisi');
+      closeNewParticipantModal();
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'addNewParticipantAndScan',
+          nama: nama,
+          nik: document.getElementById('newNIK').value.trim(),
+          jk: document.getElementById('newJK').value,
+          paket: document.getElementById('newPaket').value.trim().toUpperCase() || 'A',
+          departement: document.getElementById('newDept').value.trim().toUpperCase(),
+          lokasi: document.getElementById('newLokasi').value.trim().toUpperCase()
+        })
+      });
+      const json = await res.json();
+      showAlert(json.message, 'bg-emerald-100 text-emerald-800');
+      if (json.data) { appState = json.data; renderAll(); }
+    }
+
+    // EXPORT CSV REKAP HARIAN
+    function exportRekapCSV() {
+      if (!appState || !appState.rekapHarian.length) return;
+      const cols = appState.config.sampleColumns;
+      const header = ['id_QC', 'id_scanreg', 'Nomor', 'NIK', 'Nama', 'Departement', 'Paket', 'Lokasi', 'TglQC', 'JamQC', ...cols, 'NOTE'];
+      const lines = [header.join(',')];
+      appState.rekapHarian.forEach(r => {
+        const row = [
+          r.id_QC, r.id_scanreg, r.nomor, `"${r.nik}"`, `"${r.nama}"`, `"${r.departement}"`,
+          r.paket, `"${r.lokasi}"`, r.tglQC, r.jamQC,
+          ...cols.map(c => r.samples[c] ?? 0),
+          `"${r.note}"`
+        ];
+        lines.push(row.join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `RekapHarian_QC_${appState.today}.csv`;
+      a.click();
+    }
+
+    // NAVIGASI & KAMERA
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.className = 'nav-btn py-2.5';
+      });
+      document.getElementById(`nav-${tabId}`).className = 'nav-btn py-2.5 text-blue-600 border-t-2 border-blue-600';
+    }
+
+    function toggleCamera() {
+      if (cameraActive && html5QrCode) {
+        html5QrCode.stop().then(() => {
+          cameraActive = false;
+          document.getElementById('btnCamToggle').textContent = 'Aktifkan Kamera HP / Webcam';
+        });
+      } else {
+        html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 150 } },
+          (decodedText) => executeScan(decodedText)
+        ).then(() => {
+          cameraActive = true;
+          document.getElementById('btnCamToggle').textContent = 'Matikan Kamera';
+        }).catch(() => alert('Kamera tidak tersedia pada perangkat ini.'));
+      }
+    }
+
+    function showAlert(msg, cls) {
+      const box = document.getElementById('alertBox');
+      box.textContent = msg;
+      box.className = `p-3 rounded-xl text-sm font-semibold shadow-sm ${cls}`;
+      box.classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
