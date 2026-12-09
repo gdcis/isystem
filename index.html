@@ -106,27 +106,55 @@
               <div id="regSearchDropdown" class="hidden mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y z-20"></div>
             </div>
 
-            <!-- KARTU VERIFIKASI DETAIL KARYAWAN (KHUSUS MODE REG) -->
-            <div id="regDetailCard" class="hidden bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3">
-              <div class="flex items-center justify-between border-b border-blue-200 pb-2">
-                <div>
-                  <span class="text-[11px] font-bold uppercase text-blue-700 tracking-wide">Verifikasi Data Master Peserta</span>
-                  <h3 class="font-extrabold text-base text-slate-900" id="verifNama">-</h3>
-                </div>
-                <span id="verifStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">Belum MCU</span>
-              </div>
+            <!-- KARTU VERIFIKASI DETAIL KARYAWAN (KOLOM KOSONG DAPAT LANGSUNG DIISI) -->
+<div id="regDetailCard" class="hidden bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-3">
+  <div class="flex items-center justify-between border-b border-blue-200 pb-2">
+    <div>
+      <span class="text-[11px] font-bold uppercase text-blue-700 tracking-wide">Verifikasi & Lengkapi Data Peserta</span>
+      <h3 class="font-extrabold text-base text-slate-900" id="verifNama">-</h3>
+    </div>
+    <span id="verifStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">Belum MCU</span>
+  </div>
 
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Nomor_</span><strong id="verifNomor">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">NIK_</span><strong class="font-mono" id="verifNIK">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Jenis Kelamin (JK_)</span><strong id="verifJK">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Tgl_Lahir_</span><strong class="text-blue-700" id="verifTglLahir">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Paket_</span><strong id="verifPaket">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">No_Reg_</span><strong id="verifNoReg">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border sm:col-span-2"><span class="text-slate-400 block text-[10px]">Departement_</span><strong id="verifDept">-</strong></div>
-                <div class="bg-white p-2 rounded-lg border"><span class="text-slate-400 block text-[10px]">Lokasi_</span><strong id="verifLokasi">-</strong></div>
-              </div>
-            </div>
+  <p id="verifMissingHint" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-100/80 px-2.5 py-1.5 rounded-lg">
+    Kolom bertanda kuning masih kosong di DataKary — silakan isi langsung sebelum menyimpan ScanREG.
+  </p>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+    <div class="bg-white p-2 rounded-lg border">
+      <span class="text-slate-400 block text-[10px]">Nomor_</span>
+      <strong id="verifNomor">-</strong>
+    </div>
+    <div class="bg-white p-2 rounded-lg border" id="boxVerifNIK">
+      <span class="text-slate-400 block text-[10px]">NIK_</span>
+      <div id="verifNIKContainer"></div>
+    </div>
+    <div class="bg-white p-2 rounded-lg border" id="boxVerifJK">
+      <span class="text-slate-400 block text-[10px]">Jenis Kelamin (JK_)</span>
+      <div id="verifJKContainer"></div>
+    </div>
+    <div class="bg-white p-2 rounded-lg border" id="boxVerifTglLahir">
+      <span class="text-slate-400 block text-[10px]">Tgl_Lahir_</span>
+      <div id="verifTglLahirContainer"></div>
+    </div>
+    <div class="bg-white p-2 rounded-lg border" id="boxVerifPaket">
+      <span class="text-slate-400 block text-[10px]">Paket_</span>
+      <div id="verifPaketContainer"></div>
+    </div>
+    <div class="bg-white p-2 rounded-lg border" id="boxVerifNoReg">
+      <span class="text-slate-400 block text-[10px]">No_Reg_</span>
+      <div id="verifNoRegContainer"></div>
+    </div>
+    <div class="bg-white p-2 rounded-lg border sm:col-span-2" id="boxVerifDept">
+      <span class="text-slate-400 block text-[10px]">Departement_</span>
+      <div id="verifDeptContainer"></div>
+    </div>
+    <div class="bg-white p-2 rounded-lg border" id="boxVerifLokasi">
+      <span class="text-slate-400 block text-[10px]">Lokasi_</span>
+      <div id="verifLokasiContainer"></div>
+    </div>
+  </div>
+</div>
 
             <!-- OPSI STATUS MCU & KETERANGAN MCU (KHUSUS MODE REG) -->
             <div id="regOptionsWrapper" class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -936,35 +964,80 @@ function renderQCPreviewForParticipant(found) {
       if (found) selectParticipantForReg(found);
     }
 
-    function selectParticipantForReg(kary) {
-      selectedMasterKary = kary;
-      document.getElementById('regSearchDropdown').classList.add('hidden');
-      document.getElementById('scanInput').value = kary.nik || kary.nomor;
+function selectParticipantForReg(kary) {
+  selectedMasterKary = kary;
+  document.getElementById('regSearchDropdown').classList.add('hidden');
+  document.getElementById('scanInput').value = kary.nik || kary.nomor;
 
-      // Tampilkan semua detail kolom DataKary untuk verifikasi petugas
-      document.getElementById('regDetailCard').classList.remove('hidden');
-      document.getElementById('verifNama').textContent = kary.nama || '-';
-      document.getElementById('verifNomor').textContent = kary.nomor || '-';
-      document.getElementById('verifNIK').textContent = kary.nik || '-';
-      document.getElementById('verifJK').textContent = kary.jk || '-';
-      document.getElementById('verifTglLahir').textContent = kary.tglLahir || '(Kosong)';
-      document.getElementById('verifPaket').textContent = kary.paket || 'A';
-      document.getElementById('verifNoReg').textContent = kary.noReg || '-';
-      document.getElementById('verifDept').textContent = kary.departement || '-';
-      document.getElementById('verifLokasi').textContent = kary.lokasi || '-';
+  document.getElementById('regDetailCard').classList.remove('hidden');
+  document.getElementById('verifNama').textContent = kary.nama || '-';
+  document.getElementById('verifNomor').textContent = kary.nomor || '-';
 
-      const badge = document.getElementById('verifStatusBadge');
-      const statusSel = document.getElementById('regStatusMCU');
-      if (kary.sudahPernahReg) {
-        badge.textContent = 'Pernah REG Sebelumnya';
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800';
-        statusSel.value = 'Melengkapi Pemeriksaan';
-      } else {
-        badge.textContent = 'Belum MCU';
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800';
-        statusSel.value = 'Baru';
-      }
+  let hasEmptyField = false;
+
+  // Helper: jika data sudah ada tampilkan teks tebal; jika kosong tampilkan input dengan sorotan kuning
+  const renderEditableIfEmpty = (boxId, containerId, val, inputHtml) => {
+    const box = document.getElementById(boxId);
+    const container = document.getElementById(containerId);
+    const cleanVal = String(val || '').trim();
+    if (cleanVal) {
+      box.className = 'bg-white p-2 rounded-lg border' + (boxId === 'boxVerifDept' ? ' sm:col-span-2' : '');
+      container.innerHTML = `<strong class="text-slate-800">${cleanVal}</strong>`;
+    } else {
+      hasEmptyField = true;
+      box.className = 'bg-amber-50 p-2 rounded-lg border-2 border-amber-400' + (boxId === 'boxVerifDept' ? ' sm:col-span-2' : '');
+      container.innerHTML = inputHtml;
     }
+  };
+
+  renderEditableIfEmpty('boxVerifNIK', 'verifNIKContainer', kary.nik,
+    `<input type="text" id="editVerifNIK" placeholder="Isi NIK..." class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs font-mono bg-white mt-0.5">`
+  );
+
+  renderEditableIfEmpty('boxVerifJK', 'verifJKContainer', kary.jk,
+    `<select id="editVerifJK" class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs font-bold bg-white mt-0.5">
+      <option value="">-- Pilih --</option>
+      <option value="L">L</option>
+      <option value="P">P</option>
+    </select>`
+  );
+
+  renderEditableIfEmpty('boxVerifTglLahir', 'verifTglLahirContainer', kary.tglLahir,
+    `<input type="date" id="editVerifTglLahir" class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs bg-white mt-0.5">`
+  );
+
+  const pkgOptions = (appState.config.packages || [{ paket: 'A' }])
+    .map(p => `<option value="${p.paket}">${p.paket}</option>`).join('');
+  renderEditableIfEmpty('boxVerifPaket', 'verifPaketContainer', kary.paket,
+    `<select id="editVerifPaket" class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs font-bold bg-white mt-0.5">${pkgOptions}</select>`
+  );
+
+  renderEditableIfEmpty('boxVerifNoReg', 'verifNoRegContainer', kary.noReg,
+    `<input type="text" id="editVerifNoReg" placeholder="Isi No Reg..." class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs uppercase bg-white mt-0.5">`
+  );
+
+  renderEditableIfEmpty('boxVerifDept', 'verifDeptContainer', kary.departement,
+    `<input type="text" id="editVerifDept" placeholder="Isi Departemen..." class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs uppercase bg-white mt-0.5">`
+  );
+
+  renderEditableIfEmpty('boxVerifLokasi', 'verifLokasiContainer', kary.lokasi,
+    `<input type="text" id="editVerifLokasi" placeholder="Isi Lokasi..." class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs uppercase bg-white mt-0.5">`
+  );
+
+  document.getElementById('verifMissingHint').classList.toggle('hidden', !hasEmptyField);
+
+  const badge = document.getElementById('verifStatusBadge');
+  const statusSel = document.getElementById('regStatusMCU');
+  if (kary.sudahPernahReg) {
+    badge.textContent = 'Pernah REG Sebelumnya';
+    badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800';
+    statusSel.value = 'Melengkapi Pemeriksaan';
+  } else {
+    badge.textContent = 'Belum MCU';
+    badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800';
+    statusSel.value = 'Baru';
+  }
+}
 
     function appendRegKet(text) {
       const inp = document.getElementById('regKeteranganMCU');
@@ -1033,11 +1106,17 @@ function renderQCPreviewForParticipant(found) {
       noteInp.value = autoMinus.join(', ');
     }
 
-    async function submitScanForm(e) {
+async function submitScanForm(e) {
   e.preventDefault();
   const kode = document.getElementById('scanInput').value.trim();
   if (!kode) return;
   showAlert('Memproses data...', 'bg-slate-200 text-slate-800');
+
+  // Ambil nilai isian dari kolom kosong jika diisi oleh petugas
+  const getVal = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : '';
+  };
 
   const payload = scanMode === 'reg'
     ? {
@@ -1045,12 +1124,21 @@ function renderQCPreviewForParticipant(found) {
         kode: selectedMasterKary ? (selectedMasterKary.nik || selectedMasterKary.nomor) : kode,
         statusMCU: document.getElementById('regStatusMCU').value,
         keteranganMCU: document.getElementById('regKeteranganMCU').value,
+        updatedFields: {
+          nik: getVal('editVerifNIK'),
+          jk: getVal('editVerifJK'),
+          tglLahir: getVal('editVerifTglLahir'),
+          paket: getVal('editVerifPaket'),
+          noReg: getVal('editVerifNoReg'),
+          departement: getVal('editVerifDept'),
+          lokasi: getVal('editVerifLokasi')
+        },
         petugas: currentUser.nama
       }
     : {
         action: 'scanQC',
         kode: selectedQCReg ? selectedQCReg.id_scanreg : kode,
-        note: document.getElementById('qcNoteInput').value, // Mengirim persis hasil editan petugas (termasuk jika "")
+        note: document.getElementById('qcNoteInput').value,
         petugas: currentUser.nama
       };
 
