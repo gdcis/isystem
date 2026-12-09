@@ -267,47 +267,68 @@
         </div>
       </section>
 
-      <!-- TAB: POS PENGUMPULAN SAMPEL -->
-      <section id="tab-pos-sampel" class="tab-panel hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm p-5 max-w-xl mx-auto space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="font-bold text-base text-slate-800">Pos Pengumpulan Sampel</h2>
-            <span id="badgePosAktif" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs">POS</span>
-          </div>
+<!-- TAB: POS PENGUMPULAN SAMPEL -->
+<section id="tab-pos-sampel" class="tab-panel hidden space-y-4">
+  <div class="bg-white rounded-2xl shadow-sm p-5 max-w-xl mx-auto space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold text-base text-slate-800">Pos Pengumpulan Sampel</h2>
+      <span id="badgePosAktif" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs">POS</span>
+    </div>
 
-          <form onsubmit="submitPosSampelForm(event)" class="space-y-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 mb-1">Jenis Sampel Pos</label>
-              <select id="posJenisSampel" class="w-full border rounded-xl px-3 py-2.5 text-sm font-bold bg-slate-50"></select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 mb-1">Scan Barcode Peserta (ID Reg / NIK / Nomor)</label>
-              <input type="text" id="posKodeInput" required placeholder="Scan barcode peserta..." autocomplete="off"
-                class="w-full border-2 border-amber-500 rounded-xl px-4 py-3 text-base font-mono focus:outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-500 mb-1">Status Sampel</label>
-              <select id="posStatusSampel" class="w-full border rounded-xl px-3 py-2 text-sm">
-                <option value="TERKOLEK">TERKOLEK (Diterima di Pos)</option>
-                <option value="TIDAK DIKOLEK">TIDAK DIKOLEK / SUDAH DI TEMPAT LAIN</option>
-              </select>
-            </div>
-            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl shadow">
-              Catat Sampel Diterima
-            </button>
-          </form>
-        </div>
+    <!-- Kamera Scanner Opsional untuk Pos Sampel -->
+    <div>
+      <div id="readerPos" class="w-full rounded-xl overflow-hidden border bg-black"></div>
+      <div class="flex justify-end mt-1.5">
+        <button type="button" onclick="toggleCameraPos()" class="text-xs text-amber-700 font-semibold hover:underline">
+          Aktifkan / Matikan Kamera
+        </button>
+      </div>
+    </div>
 
-        <div class="bg-white rounded-2xl shadow-sm p-4 max-w-4xl mx-auto">
-          <h3 class="font-bold text-sm mb-2">Log Penerimaan Sampel Terbaru</h3>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
-              <thead><tr class="bg-slate-100"><th class="p-2">Jam</th><th class="p-2">No</th><th class="p-2">Nama</th><th class="p-2">Sampel</th><th class="p-2">Status</th><th class="p-2">Petugas</th></tr></thead>
-              <tbody id="tbodyLogSampel" class="divide-y"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+    <form onsubmit="submitPosSampelForm(event)" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Jenis Sampel Pos</label>
+        <select id="posJenisSampel" onchange="handlePosInputSearch()" class="w-full border rounded-xl px-3 py-2.5 text-sm font-bold bg-slate-50"></select>
+      </div>
+
+      <!-- Pencarian Nama / NIK / Nomor / ID Reg -->
+      <div class="relative">
+        <label class="block text-xs font-bold text-slate-600 mb-1">Cari Nama / NIK / Nomor / ID Reg atau Scan Barcode</label>
+        <input type="text" id="posKodeInput" oninput="handlePosInputSearch()" required
+          placeholder="Ketik Nama atau Scan NIK / Nomor / ID Reg..." autocomplete="off"
+          class="w-full border-2 border-amber-500 rounded-xl px-4 py-3 text-base font-mono focus:outline-none focus:ring-2 focus:ring-amber-400">
+
+        <!-- Dropdown Hasil Pencarian Peserta -->
+        <div id="posSearchDropdown" class="hidden mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y z-20"></div>
+      </div>
+
+      <!-- Kartu Pratinjau Peserta Terpilih di Pos -->
+      <div id="posSelectedCard" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs space-y-1"></div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Status Sampel</label>
+        <select id="posStatusSampel" class="w-full border rounded-xl px-3 py-2 text-sm">
+          <option value="TERKOLEK">TERKOLEK (Diterima di Pos)</option>
+          <option value="TIDAK DIKOLEK">TIDAK DIKOLEK / SUDAH DI TEMPAT LAIN</option>
+        </select>
+      </div>
+
+      <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl shadow">
+        Catat Sampel Diterima
+      </button>
+    </form>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-4 max-w-4xl mx-auto">
+    <h3 class="font-bold text-sm mb-2">Log Penerimaan Sampel Terbaru</h3>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead><tr class="bg-slate-100"><th class="p-2">Jam</th><th class="p-2">No</th><th class="p-2">Nama</th><th class="p-2">Sampel</th><th class="p-2">Status</th><th class="p-2">Petugas</th></tr></thead>
+        <tbody id="tbodyLogSampel" class="divide-y"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
 
       <!-- TAB: BELUM_MCU -->
       <section id="tab-belum-mcu" class="tab-panel hidden space-y-3">
@@ -1244,20 +1265,135 @@ async function submitScanForm(e) {
       if (res.status === 'success') e.target.reset();
     }
 
-    async function submitPosSampelForm(e) {
-      e.preventDefault();
-      const jenis = document.getElementById('posJenisSampel').value;
-      showAlert(`Mencatat sampel ${jenis}...`, 'bg-slate-200 text-slate-800');
-      await postGAS({
-        action: 'scanPosSampel',
-        kode: document.getElementById('posKodeInput').value,
-        jenisSampel: jenis,
-        statusSampel: document.getElementById('posStatusSampel').value,
-        petugas: currentUser.nama
-      });
-      document.getElementById('posKodeInput').value = '';
-      document.getElementById('posKodeInput').focus();
-    }
+let selectedPosReg = null;
+let html5QrPos = null;
+let cameraPosActive = false;
+
+function handlePosInputSearch() {
+  const q = document.getElementById('posKodeInput').value.trim().toLowerCase();
+  const dropdown = document.getElementById('posSearchDropdown');
+  const card = document.getElementById('posSelectedCard');
+  const jenisAktif = (document.getElementById('posJenisSampel').value || '').toUpperCase();
+  selectedPosReg = null;
+
+  if (!q || !appState || !appState.regList) {
+    dropdown.classList.add('hidden');
+    card.classList.add('hidden');
+    return;
+  }
+
+  // Cek kecocokan persis (hasil tembakan barcode scanner)
+  const exactReg = appState.regList.find(r =>
+    String(r.id_scanreg).toLowerCase() === q ||
+    String(r.nik).toLowerCase() === q ||
+    String(r.nomor).toLowerCase() === q
+  );
+  if (exactReg) {
+    selectParticipantForPos(exactReg);
+    return;
+  }
+
+  // Filter berdasarkan Nama, NIK, Nomor, atau ID Reg
+  const matches = appState.regList.filter(r =>
+    String(r.nama).toLowerCase().includes(q) ||
+    String(r.nik).toLowerCase().includes(q) ||
+    String(r.nomor).toLowerCase().includes(q) ||
+    String(r.id_scanreg).toLowerCase().includes(q)
+  ).slice(0, 15);
+
+  dropdown.classList.remove('hidden');
+  if (matches.length === 0) {
+    card.classList.add('hidden');
+    dropdown.innerHTML = `
+      <div class="p-3 text-center text-xs font-semibold text-rose-700 bg-rose-50">
+        Peserta "${document.getElementById('posKodeInput').value}" belum ditemukan di daftar ScanREG_.
+      </div>
+    `;
+    return;
+  }
+
+  dropdown.innerHTML = matches.map(r => {
+    const sudahAmbil = (r.collectedSamples || []).map(s => s.toUpperCase()).includes(jenisAktif);
+    return `
+      <button type="button" onclick='selectPosByIdReg("${r.id_scanreg}")'
+        class="w-full text-left p-2.5 hover:bg-amber-50 flex items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-xs text-slate-900">${r.nama}</div>
+          <div class="text-[11px] text-slate-500 font-mono">Reg: ${r.id_scanreg} | No.${r.nomor} | NIK: ${r.nik || '-'}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${sudahAmbil ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+          ${sudahAmbil ? '✓ Sudah ' + jenisAktif : 'Belum ' + jenisAktif}
+        </span>
+      </button>
+    `;
+  }).join('');
+}
+
+function selectPosByIdReg(idScanreg) {
+  const found = (appState.regList || []).find(r => String(r.id_scanreg) === String(idScanreg));
+  if (found) selectParticipantForPos(found);
+}
+
+function selectParticipantForPos(reg) {
+  selectedPosReg = reg;
+  const jenisAktif = (document.getElementById('posJenisSampel').value || '').toUpperCase();
+  const sudahAmbil = (reg.collectedSamples || []).map(s => s.toUpperCase()).includes(jenisAktif);
+
+  document.getElementById('posSearchDropdown').classList.add('hidden');
+  document.getElementById('posKodeInput').value = reg.id_scanreg;
+
+  const card = document.getElementById('posSelectedCard');
+  card.classList.remove('hidden');
+  card.innerHTML = `
+    <div class="flex items-center justify-between">
+      <strong class="text-slate-900 text-sm">${reg.nama}</strong>
+      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${sudahAmbil ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
+        ${sudahAmbil ? '✓ Sudah ' + jenisAktif : 'Paket ' + reg.paket}
+      </span>
+    </div>
+    <div class="text-slate-600 font-mono text-[11px]">
+      ID Reg: ${reg.id_scanreg} | No.${reg.nomor} | NIK: ${reg.nik || '-'} | Lokasi: ${reg.lokasi || '-'}
+    </div>
+    ${reg.keterangan ? `<div class="text-rose-700 font-semibold text-[11px]">Ket. REG: ${reg.keterangan}</div>` : ''}
+  `;
+}
+
+async function submitPosSampelForm(e) {
+  e.preventDefault();
+  const rawKode = document.getElementById('posKodeInput').value.trim();
+  if (!rawKode) return;
+
+  const jenis = document.getElementById('posJenisSampel').value;
+  showAlert(`Mencatat sampel ${jenis}...`, 'bg-slate-200 text-slate-800');
+
+  const res = await postGAS({
+    action: 'scanPosSampel',
+    kode: selectedPosReg ? selectedPosReg.id_scanreg : rawKode,
+    jenisSampel: jenis,
+    statusSampel: document.getElementById('posStatusSampel').value,
+    petugas: currentUser.nama
+  });
+
+  if (res.status === 'success') {
+    document.getElementById('posKodeInput').value = '';
+    document.getElementById('posSearchDropdown').classList.add('hidden');
+    document.getElementById('posSelectedCard').classList.add('hidden');
+    selectedPosReg = null;
+  }
+  document.getElementById('posKodeInput').focus();
+}
+
+function toggleCameraPos() {
+  if (cameraPosActive && html5QrPos) {
+    html5QrPos.stop().then(() => { cameraPosActive = false; });
+  } else {
+    html5QrPos = new Html5Qrcode("readerPos");
+    html5QrPos.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } }, (txt) => {
+      document.getElementById('posKodeInput').value = txt;
+      handlePosInputSearch();
+    }).then(() => { cameraPosActive = true; }).catch(() => alert('Kamera tidak tersedia.'));
+  }
+}
 
     function renderQuickNoteChips() {
       const container = document.getElementById('quickNoteChips');
