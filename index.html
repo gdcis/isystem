@@ -424,6 +424,7 @@
             <input type="text" id="uPin" required placeholder="PIN" class="border rounded-lg px-2.5 py-2 text-xs">
             <input type="text" id="uNama" required placeholder="Nama Lengkap" class="border rounded-lg px-2.5 py-2 text-xs">
             <select id="uRole" class="border rounded-lg px-2.5 py-2 text-xs font-bold">
+              <option value="PETUGAS">PETUGAS (Umum)</option>
               <option value="REG">REG (Daftar)</option>
               <option value="DOKTER">DOKTER (Pemfis)</option>
               <option value="POS_SAMPEL">POS_SAMPEL</option>
@@ -526,7 +527,7 @@
     let html5QrCode = null;
     let cameraActive = false;
 
-    const ROLE_MENUS = {
+const ROLE_MENUS = {
   ADMIN: [
     { id: 'scan', label: 'Scan' },
     { id: 'sudah-reg', label: 'Sudah REG' },
@@ -538,19 +539,30 @@
     { id: 'rekap', label: 'Rekap Harian' },
     { id: 'config', label: 'Config' }
   ],
+  PETUGAS: [
+    { id: 'scan', label: 'Scan REG/QC' },
+    { id: 'sudah-reg', label: 'Sudah REG' },
+    { id: 'sudah-qc', label: 'Sudah QC' },
+    { id: 'belum-mcu', label: 'Belum MCU' },
+    { id: 'qc-belum', label: 'QC Blm Kembali' },
+    { id: 'rekap', label: 'Rekap Harian' }
+  ],
   REG: [
     { id: 'scan', label: 'ScanREG' },
     { id: 'sudah-reg', label: 'Sudah REG' },
     { id: 'sudah-qc', label: 'Sudah QC' },
-    { id: 'belum-mcu', label: 'Belum MCU' }
+    { id: 'belum-mcu', label: 'Belum MCU' },
+    { id: 'rekap', label: 'Rekap Harian' }
   ],
   DOKTER: [
     { id: 'pemfis', label: 'Pemfis Dokter' },
-    { id: 'sudah-reg', label: 'Sudah REG' }
+    { id: 'sudah-reg', label: 'Sudah REG' },
+    { id: 'rekap', label: 'Rekap Harian' }
   ],
   POS_SAMPEL: [
     { id: 'pos-sampel', label: 'Input Pos Sampel' },
-    { id: 'sudah-reg', label: 'Sudah REG' }
+    { id: 'sudah-reg', label: 'Sudah REG' },
+    { id: 'rekap', label: 'Rekap Harian' }
   ],
   QC: [
     { id: 'scan', label: 'Scan QC' },
@@ -560,7 +572,6 @@
     { id: 'rekap', label: 'Rekap Harian' }
   ]
 };
-
     window.onload = () => {
       const savedUser = localStorage.getItem('isystem_mcu_user');
       if (savedUser) {
