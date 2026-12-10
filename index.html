@@ -185,7 +185,7 @@
 <!-- VALIDASI OTOMATIS QC KEMBALI (KHUSUS MODE QC) -->
 <div id="qcNoteWrapper" class="hidden space-y-2.5 bg-indigo-50 p-3.5 rounded-xl border border-indigo-200">
   <div class="flex items-center justify-between">
-    <span class="text-xs font-bold text-indigo-950">Validasi Pos Sampel & Catatan QC</span>
+    <span class="text-xs font-bold text-indigo-950">Validasi Pos Sampel & Status QC</span>
     <button type="button" onclick="clearQCNote()" class="text-rose-600 hover:underline text-[11px] font-bold">
       Kosongkan NOTE_
     </button>
@@ -193,10 +193,19 @@
 
   <div id="qcSamplePreviewBox" class="hidden bg-white p-2.5 rounded-lg border border-indigo-100 text-xs space-y-1.5"></div>
 
-  <div>
-    <label class="block text-xs font-bold text-indigo-900 mb-1">NOTE_ QC (Otomatis terisi, bebas diedit atau dihapus)</label>
-    <input type="text" id="qcNoteInput" placeholder="Kosong = semua sampel dianggap lengkap..."
-      class="w-full border border-indigo-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+    <div>
+      <label class="block text-xs font-bold text-indigo-900 mb-1">QCStatusMCU *</label>
+      <select id="qcStatusMCUInput" class="w-full border border-indigo-300 rounded-lg px-2.5 py-2 text-sm bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <option value="Complete">Complete</option>
+        <option value="Not Complete">Not Complete</option>
+      </select>
+    </div>
+    <div class="sm:col-span-2">
+      <label class="block text-xs font-bold text-indigo-900 mb-1">NOTE_ QC (Otomatis terisi, bebas diedit/dihapus)</label>
+      <input type="text" id="qcNoteInput" oninput="syncQCStatusFromNote()" placeholder="Kosong = semua sampel dianggap lengkap..."
+        class="w-full border border-indigo-300 rounded-lg px-3 py-2 text-sm bg-white font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    </div>
   </div>
 
   <div class="flex flex-wrap gap-1.5 items-center">
@@ -876,14 +885,19 @@ function renderSudahQC() {
       <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-indigo-700">Paket ${r.paket}</span></td>
       <td class="p-2.5 text-xs">
         <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.qcStatus === 'Not Complete' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+              ${r.qcStatus || 'Complete'}
+            </span>
           <span class="font-semibold ${r.note ? 'text-rose-700' : 'text-emerald-700'}">${r.note || 'Lengkap'}</span>
-          <button type="button" onclick='revisiNoteQC("${r.id_QC}", "${r.nama.replace(/"/g, "")}", "${(r.note || "").replace(/"/g, "")}")'
-            class="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold">
-            Revisi
-          </button>
         </div>
-      </td>
-    </tr>
+        <button type="button" onclick='revisiNoteQC("${r.id_QC}", "${r.nama.replace(/"/g, "")}", "${(r.note || "").replace(/"/g, "")}")'
+          class="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold">
+          Revisi
+        </button>
+      </div>
+    </td>
+  </tr>
   `).join('');
 }
 
@@ -898,11 +912,20 @@ async function revisiNoteQC(idQC, nama, currentNote) {
   });
 }
 
+function syncQCStatusFromNote() {
+  const noteVal = document.getElementById('qcNoteInput').value.trim();
+  const statusSel = document.getElementById('qcStatusMCUInput');
+  if (statusSel) {
+    statusSel.value = noteVal ? 'Not Complete' : 'Complete';
+  }
+}
+    
 let selectedQCReg = null;
 
 function clearQCNote() {
   const inp = document.getElementById('qcNoteInput');
   inp.value = '';
+  syncQCStatusFromNote(); // Otomatis kembalikan pilihan ke 'Complete' saat NOTE_ dikosongkan
   inp.focus();
 }
 
@@ -1059,6 +1082,14 @@ function renderQCPreviewForParticipant(found) {
 
   // Isi otomatis NOTE_ QC saat peserta dipilih; petugas bebas mengedit atau menghapus isinya setelah ini
   noteInp.value = autoMinus.join(', ');
+  syncQCStatusFromNote();
+  : {
+        action: 'scanQC',
+        kode: selectedQCReg ? selectedQCReg.id_scanreg : kode,
+        qcStatusMCU: document.getElementById('qcStatusMCUInput').value,
+        note: document.getElementById('qcNoteInput').value,
+        petugas: currentUser.nama
+      };
 }
     function selectParticipantByNikOrNo(nik, nomor) {
       const found = (appState.masterList || []).find(m =>
