@@ -197,8 +197,8 @@
     <div>
       <label class="block text-xs font-bold text-indigo-900 mb-1">QCStatusMCU *</label>
       <select id="qcStatusMCUInput" class="w-full border border-indigo-300 rounded-lg px-2.5 py-2 text-sm bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-        <option value="Complete">Complete</option>
-        <option value="Not Complete">Not Complete</option>
+        <option value="Complete">Completed</option>
+        <option value="Not Complete">Not Completed</option>
       </select>
     </div>
     <div class="sm:col-span-2">
@@ -887,7 +887,7 @@ function renderSudahQC() {
         <div class="flex items-center justify-between gap-2">
           <div>
             <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.qcStatus === 'Not Complete' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
-              ${r.qcStatus || 'Complete'}
+              ${r.qcStatus || 'Completed'}
             </span>
           <span class="font-semibold ${r.note ? 'text-rose-700' : 'text-emerald-700'}">${r.note || 'Lengkap'}</span>
         </div>
@@ -1083,14 +1083,8 @@ function renderQCPreviewForParticipant(found) {
   // Isi otomatis NOTE_ QC saat peserta dipilih; petugas bebas mengedit atau menghapus isinya setelah ini
   noteInp.value = autoMinus.join(', ');
   syncQCStatusFromNote();
-  : {
-        action: 'scanQC',
-        kode: selectedQCReg ? selectedQCReg.id_scanreg : kode,
-        qcStatusMCU: document.getElementById('qcStatusMCUInput').value,
-        note: document.getElementById('qcNoteInput').value,
-        petugas: currentUser.nama
-      };
 }
+    
     function selectParticipantByNikOrNo(nik, nomor) {
       const found = (appState.masterList || []).find(m =>
         (nik && String(m.nik) === String(nik)) || (nomor && String(m.nomor) === String(nomor))
@@ -1272,6 +1266,7 @@ async function submitScanForm(e) {
     : {
         action: 'scanQC',
         kode: selectedQCReg ? selectedQCReg.id_scanreg : kode,
+        qcStatusMCU: document.getElementById('qcStatusMCUInput').value,
         note: document.getElementById('qcNoteInput').value,
         petugas: currentUser.nama
       };
