@@ -197,8 +197,8 @@
     <div>
       <label class="block text-xs font-bold text-indigo-900 mb-1">QCStatusMCU *</label>
       <select id="qcStatusMCUInput" class="w-full border border-indigo-300 rounded-lg px-2.5 py-2 text-sm bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-        <option value="Complete">Completed</option>
-        <option value="Not Complete">Not Completed</option>
+        <option value="Completed">Completed</option>
+        <option value="Not Completed">Not Completed</option>
       </select>
     </div>
     <div class="sm:col-span-2">
@@ -886,7 +886,7 @@ function renderSudahQC() {
       <td class="p-2.5 text-xs">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.qcStatus === 'Not Complete' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.qcStatus === 'Not Completed' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
               ${r.qcStatus || 'Completed'}
             </span>
           <span class="font-semibold ${r.note ? 'text-rose-700' : 'text-emerald-700'}">${r.note || 'Lengkap'}</span>
@@ -916,7 +916,7 @@ function syncQCStatusFromNote() {
   const noteVal = document.getElementById('qcNoteInput').value.trim();
   const statusSel = document.getElementById('qcStatusMCUInput');
   if (statusSel) {
-    statusSel.value = noteVal ? 'Not Complete' : 'Complete';
+    statusSel.value = noteVal ? 'Not Completed' : 'Completed';
   }
 }
     
@@ -925,7 +925,7 @@ let selectedQCReg = null;
 function clearQCNote() {
   const inp = document.getElementById('qcNoteInput');
   inp.value = '';
-  syncQCStatusFromNote(); // Otomatis kembalikan pilihan ke 'Complete' saat NOTE_ dikosongkan
+  syncQCStatusFromNote(); // Otomatis kembalikan pilihan ke 'Completed' saat NOTE_ dikosongkan
   inp.focus();
 }
 
