@@ -336,18 +336,42 @@
     </form>
   </div>
 
-<!-- DAFTAR PESERTA SUDAH REG TAPI BELUM INPUT DI POS INI (CEGAH LUPA INPUT) -->
-<div class="bg-white rounded-2xl shadow-sm p-4 max-w-4xl mx-auto border border-blue-200 space-y-2">
+<!-- ANTREAN BELUM INPUT DI POS INI (WAJIB SESUAI PAKET PESERTA) -->
+<div class="bg-white rounded-2xl shadow-sm p-4 max-w-4xl mx-auto border border-blue-200 space-y-3">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
     <div>
-      <h3 class="font-bold text-sm text-slate-900">Belum Input di Pos <span id="lblPosPendingName" class="text-amber-700">-</span> (Hari Ini)</h3>
-      <p class="text-[11px] text-slate-500">Cek daftar ini sebelum menutup pos agar tidak ada pemeriksaan yang terlewat diinput</p>
+      <div class="flex items-center gap-2">
+        <h3 class="font-bold text-sm text-slate-900">Wajib Ambil & Belum Input di Pos <span id="lblPosPendingName" class="text-amber-700">-</span></h3>
+        <span id="badgePendingPosCount" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">0 Peserta</span>
+      </div>
+      <p class="text-[11px] text-slate-500">Peserta sudah ScanREG_ yang paketnya mewajibkan sampel ini tetapi belum tercatat TERKOLEK</p>
     </div>
-    <span id="badgePendingPosCount" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">0 Peserta</span>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="filterTglPendingPos" onchange="renderPendingPosList()" class="border rounded-lg px-2 py-1.5 text-xs font-semibold bg-slate-50">
+        <option value="TODAY">Hari Ini</option>
+        <option value="ALL">Semua Tanggal</option>
+      </select>
+      <button type="button" onclick="exportPendingPosCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold">
+        Export CSV Belum Ambil
+      </button>
+      <button type="button" onclick="printPendingPosList()" class="bg-slate-800 hover:bg-slate-900 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold">
+        Cetak Daftar
+      </button>
+    </div>
   </div>
-  <div class="overflow-x-auto max-h-60">
+
+  <div class="overflow-x-auto max-h-72">
     <table class="w-full text-left text-xs border-collapse">
-      <thead><tr class="bg-slate-100"><th class="p-2">No</th><th class="p-2">Nama Peserta</th><th class="p-2">Paket</th><th class="p-2">Status QC</th><th class="p-2 text-right">Aksi Cepat</th></tr></thead>
+      <thead>
+        <tr class="bg-slate-100 text-slate-600">
+          <th class="p-2">No / NIK</th>
+          <th class="p-2">Nama Peserta</th>
+          <th class="p-2">Paket & Lokasi</th>
+          <th class="p-2">Ket. REG / Status QC</th>
+          <th class="p-2 text-right">Aksi Cepat</th>
+        </tr>
+      </thead>
       <tbody id="tbodyPendingPos" class="divide-y"></tbody>
     </table>
   </div>
@@ -1466,44 +1490,193 @@ function selectParticipantForPos(reg) {
   `;
 }
 
-function renderPendingPosList() {
-  if (!appState) return;
-  const jenisAktif = (document.getElementById('posJenisSampel').value || '').toUpperCase();
-  const lbl = document.getElementById('lblPosPendingName');
-  const badge = document.getElementById('badgePendingPosCount');
-  const tbody = document.getElementById('tbodyPendingPos');
-  if (!lbl || !tbody) return;
+// Helper: Ambil daftar peserta yang sudah ScanREG_, wajib sampel di pos aktif sesuai MasterPaket, & belum terkolek
+    function getPendingParticipantsForActivePos() {
+      if (!appState) return { jenisAktif: '', list: [] };
 
-  lbl.textContent = jenisAktif;
-  const paketMap = appState.config.paketMap || {};
+      const jenisAktif = (document.getElementById('posJenisSampel')?.value || currentUser?.posSampel || '').trim().toUpperCase();
+      const tglMode = document.getElementById('filterTglPendingPos')?.value || 'TODAY';
+      const paketMap = appState.config.paketMap || {};
 
-  // Filter peserta ScanREG hari ini yang paketnya mewajibkan jenisAktif, namun belum ada di collectedSamples
-  const pending = (appState.regList || []).filter(r => {
-    if (r.tglMCU !== appState.today) return false;
-    const req = Number(((paketMap[r.paket] || {})[jenisAktif]) || 0) === 1;
-    const done = (r.collectedSamples || []).map(s => s.toUpperCase()).includes(jenisAktif);
-    return req && !done;
-  });
+      const list = (appState.regList || []).filter(r => {
+        if (tglMode === 'TODAY' && r.tglMCU !== appState.today) return false;
 
-  badge.textContent = `${pending.length} Peserta`;
-  tbody.innerHTML = pending.map(r => `
-    <tr class="hover:bg-blue-50">
-      <td class="p-2 font-mono">${r.nomor}</td>
-      <td class="p-2 font-semibold">${r.nama}</td>
-      <td class="p-2 font-bold">${r.paket}</td>
-      <td class="p-2">
-        ${r.sudahQC
-          ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">Sudah QC (Terkunci)</span>'
-          : '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Belum QC</span>'}
-      </td>
-      <td class="p-2 text-right">
-        <button type="button" onclick='selectPosByIdReg("${r.id_scanreg}")' class="bg-amber-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">
-          Pilih
-        </button>
-      </td>
-    </tr>
-  `).join('') || `<tr><td colspan="5" class="p-3 text-center text-slate-400">Semua peserta hari ini sudah terinput di Pos ${jenisAktif}.</td></tr>`;
-}
+        // Normalisasi nama paket (misal "PAKET A" -> "A") agar cocok dengan kunci MasterPaket
+        const rawPaket = String(r.paket || 'A').trim().toUpperCase().replace(/^PAKET\s+/i, '');
+        const pkgRules = paketMap[rawPaket] || paketMap[String(r.paket || '').trim().toUpperCase()] || {};
+
+        // Cek apakah paket peserta mewajibkan jenis sampel pos ini (nilai 1 pada MasterPaket)
+        const isRequiredByPackage = Number(pkgRules[jenisAktif] || 0) === 1;
+        if (!isRequiredByPackage) return false;
+
+        // Cek apakah sudah pernah dikolek di pos ini
+        const collectedSet = new Set((r.collectedSamples || []).map(s => String(s).trim().toUpperCase()));
+        if (collectedSet.has(jenisAktif)) return false;
+
+        return true;
+      });
+
+      return { jenisAktif, tglMode, list };
+    }
+
+    function renderPendingPosList() {
+      if (!appState) return;
+      const lbl = document.getElementById('lblPosPendingName');
+      const badge = document.getElementById('badgePendingPosCount');
+      const tbody = document.getElementById('tbodyPendingPos');
+      if (!lbl || !tbody) return;
+
+      const { jenisAktif, list } = getPendingParticipantsForActivePos();
+      lbl.textContent = jenisAktif;
+      badge.textContent = `${list.length} Peserta`;
+
+      tbody.innerHTML = list.map(r => `
+        <tr class="hover:bg-blue-50">
+          <td class="p-2 font-mono">
+            <strong>${r.nomor}</strong>
+            <span class="block text-[10px] text-slate-400">${r.nik || '-'}</span>
+          </td>
+          <td class="p-2 font-semibold text-slate-900">
+            ${r.nama}
+            <span class="block text-[10px] font-normal text-slate-400">Reg: ${r.id_scanreg} (${r.jamReg || '-'})</span>
+          </td>
+          <td class="p-2">
+            <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">Paket ${r.paket}</span>
+            <span class="block text-[10px] text-slate-500 mt-0.5">${r.lokasi || '-'}</span>
+          </td>
+          <td class="p-2 space-y-1">
+            ${r.sudahQC
+              ? '<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">Sudah QC (Terkunci)</span>'
+              : '<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Belum QC</span>'}
+            ${r.keterangan ? `<span class="block text-[10px] text-rose-700 font-semibold">${r.keterangan}</span>` : ''}
+          </td>
+          <td class="p-2 text-right">
+            <button type="button" onclick='selectPosByIdReg("${r.id_scanreg}")' class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">
+              Pilih
+            </button>
+          </td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="p-3 text-center text-slate-400">Tidak ada peserta wajib ${jenisAktif} yang belum diambil.</td></tr>`;
+    }
+
+    function exportPendingPosCSV() {
+      if (!appState) return;
+      const { jenisAktif, tglMode, list } = getPendingParticipantsForActivePos();
+      if (list.length === 0) {
+        showAlert(`Semua peserta wajib ${jenisAktif} sudah dilakukan pengambilan sampel.`, 'bg-emerald-100 text-emerald-800');
+        return;
+      }
+
+      const now = new Date();
+      const jamStr = now.toTimeString().slice(0, 5).replace(':', '-');
+
+      const lines = [
+        `LAPORAN PESERTA SUDAH SCANREG BELUM AMBIL SAMPEL POS ${jenisAktif}`,
+        `Tanggal Export,${appState.today}`,
+        `Waktu Export,${now.toTimeString().slice(0, 8)}`,
+        `Periode Filter,${tglMode === 'TODAY' ? 'Hari Ini (' + appState.today + ')' : 'Semua Tanggal'}`,
+        `Total Belum Ambil,${list.length} Peserta`,
+        `Petugas,"${currentUser.nama} (${currentUser.role})"`,
+        ``,
+        `No,ID_ScanREG,Nomor_Peserta,NIK,Nama_Peserta,Paket,Lokasi,Tgl_MCU,Jam_REG,Status_MCU,Keterangan_REG,Status_QC`
+      ];
+
+      list.forEach((r, idx) => {
+        lines.push([
+          idx + 1,
+          r.id_scanreg || '',
+          r.nomor || '',
+          `"${r.nik || ''}"`,
+          `"${r.nama || ''}"`,
+          r.paket || '',
+          `"${r.lokasi || ''}"`,
+          r.tglMCU || '',
+          r.jamReg || '',
+          `"${r.statusMCU || ''}"`,
+          `"${r.keterangan || ''}"`,
+          r.sudahQC ? 'Sudah QC' : 'Belum QC'
+        ].join(','));
+      });
+
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `BelumAmbil_Pos_${jenisAktif}_${appState.today}_${jamStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showAlert(`Berhasil mengunduh daftar ${list.length} peserta belum ambil ${jenisAktif}.`, 'bg-emerald-100 text-emerald-800');
+    }
+
+    function printPendingPosList() {
+      if (!appState) return;
+      const { jenisAktif, tglMode, list } = getPendingParticipantsForActivePos();
+      if (list.length === 0) {
+        showAlert(`Semua peserta wajib ${jenisAktif} sudah dilakukan pengambilan sampel.`, 'bg-emerald-100 text-emerald-800');
+        return;
+      }
+
+      const nowStr = new Date().toTimeString().slice(0, 5);
+      const rowsHtml = list.map((r, idx) => `
+        <tr>
+          <td style="padding:5px;border:1px solid #333;text-align:center">${idx + 1}</td>
+          <td style="padding:5px;border:1px solid #333;text-align:center">${r.nomor || '-'}</td>
+          <td style="padding:5px;border:1px solid #333">${r.nik || '-'}</td>
+          <td style="padding:5px;border:1px solid #333;font-weight:bold">${r.nama || '-'}</td>
+          <td style="padding:5px;border:1px solid #333;text-align:center">${r.paket || '-'}</td>
+          <td style="padding:5px;border:1px solid #333">${r.lokasi || '-'}</td>
+          <td style="padding:5px;border:1px solid #333;text-align:center">${r.jamReg || '-'}</td>
+          <td style="padding:5px;border:1px solid #333">${r.keterangan || (r.sudahQC ? 'Sudah QC' : '-')}</td>
+        </tr>
+      `).join('');
+
+      const htmlContent = `
+        <html><head><title>Daftar Belum Ambil Sampel Pos ${jenisAktif}</title></head>
+        <body style="font-family:Arial,sans-serif;font-size:12px;padding:16px;color:#000">
+          <h2 style="margin:0;font-size:16px">DAFTAR PESERTA BELUM AMBIL SAMPEL — POS ${jenisAktif}</h2>
+          <p style="margin:4px 0 12px 0">
+            Tanggal: <b>${appState.today}</b> | Waktu Cetak: <b>${nowStr} WIB</b> | Filter: <b>${tglMode === 'TODAY' ? 'Hari Ini' : 'Semua Tanggal'}</b> | Total Belum Ambil: <b>${list.length} Peserta</b>
+          </p>
+          <table style="border-collapse:collapse;width:100%">
+            <thead>
+              <tr style="background:#eee">
+                <th style="padding:5px;border:1px solid #333">No</th>
+                <th style="padding:5px;border:1px solid #333">No. Peserta</th>
+                <th style="padding:5px;border:1px solid #333">NIK</th>
+                <th style="padding:5px;border:1px solid #333;text-align:left">Nama Peserta</th>
+                <th style="padding:5px;border:1px solid #333">Paket</th>
+                <th style="padding:5px;border:1px solid #333;text-align:left">Lokasi</th>
+                <th style="padding:5px;border:1px solid #333">Jam REG</th>
+                <th style="padding:5px;border:1px solid #333;text-align:left">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </body></html>
+      `;
+
+      let printFrame = document.getElementById('hiddenPrintFrame');
+      if (!printFrame) {
+        printFrame = document.createElement('iframe');
+        printFrame.id = 'hiddenPrintFrame';
+        printFrame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        document.body.appendChild(printFrame);
+      }
+
+      const doc = printFrame.contentWindow.document;
+      doc.open();
+      doc.write(htmlContent);
+      doc.close();
+
+      setTimeout(() => {
+        printFrame.contentWindow.focus();
+        printFrame.contentWindow.print();
+      }, 300);
+    }
     
 // Perbarui submitPosSampelForm agar mengirim forceSusulan dan memunculkan opsi buka kunci jika terkunci QC
 async function submitPosSampelForm(e) {
