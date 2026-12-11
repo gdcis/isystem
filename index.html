@@ -1117,7 +1117,7 @@ function handleScanInputSearch() {
       class="w-full text-left p-2.5 hover:bg-blue-50 flex items-center justify-between gap-2">
       <div>
         <div class="font-bold text-xs text-slate-900">${m.nama}</div>
-        <div class="text-[11px] text-slate-500 font-mono">No.${m.nomor} | NIK: ${m.nik || '-'} | TTL: ${m.tglLahir || '-'}</div>
+        <div class="text-[11px] text-slate-500 font-mono">No.${m.nomor} | NIK: ${m.nik || '-'} | TTL: ${formatDisplayDateDMMMYYYY(m.tglLahir) || '-'}</div>
       </div>
       <span class="px-2 py-0.5 rounded text-[10px] font-bold ${m.sudahPernahReg ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
         ${m.sudahPernahReg ? 'Sudah REG' : 'Belum MCU'}
@@ -1181,6 +1181,36 @@ function renderQCPreviewForParticipant(found) {
       if (found) selectParticipantForReg(found);
     }
 
+function formatDisplayDateDMMMYYYY(val) {
+      const s = String(val || '').trim();
+      if (!s) return '';
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      // Tangkap format YYYY-MM-DD (atau dengan timestamp ISO)
+      const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (isoMatch) {
+        const year = isoMatch[1];
+        const monthIdx = parseInt(isoMatch[2], 10) - 1;
+        const day = parseInt(isoMatch[3], 10); // D tanpa nol di depan (misal 5-Aug-1995)
+        if (monthIdx >= 0 && monthIdx < 12) {
+          return `${day}-${months[monthIdx]}-${year}`;
+        }
+      }
+
+      // Cadangan jika data di sheet sudah berformat DD/MM/YYYY
+      const dmyMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (dmyMatch) {
+        const day = parseInt(dmyMatch[1], 10);
+        const monthIdx = parseInt(dmyMatch[2], 10) - 1;
+        const year = dmyMatch[3];
+        if (monthIdx >= 0 && monthIdx < 12) {
+          return `${day}-${months[monthIdx]}-${year}`;
+        }
+      }
+
+      return s;
+    }
+    
 function selectParticipantForReg(kary) {
   selectedMasterKary = kary;
   document.getElementById('regSearchDropdown').classList.add('hidden');
@@ -1219,8 +1249,10 @@ function selectParticipantForReg(kary) {
     </select>`
   );
 
-  renderEditableIfEmpty('boxVerifTglLahir', 'verifTglLahirContainer', kary.tglLahir,
-    `<input type="date" id="editVerifTglLahir" class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs bg-white mt-0.5">`
+  const formattedTglLahir = formatDisplayDateDMMMYYYY(kary.tglLahir);
+  renderEditableIfEmpty('boxVerifTglLahir', 'verifTglLahirContainer', formattedTglLahir,
+    `<input type="date" id="editVerifTglLahir" onchange="document.getElementById('previewEditTglLahir').textContent = formatDisplayDateDMMMYYYY(this.value)" class="w-full border border-amber-300 rounded px-1.5 py-1 text-xs bg-white mt-0.5">
+      <span id="previewEditTglLahir" class="block text-[10px] font-bold text-amber-800 mt-0.5"></span>`
   );
 
   const pkgOptions = (appState.config.packages || [{ paket: 'A' }])
