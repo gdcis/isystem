@@ -1757,8 +1757,11 @@ function selectParticipantForPos(reg) {
         if (!isRequiredByPackage) return false;
 
         // Cek apakah sudah pernah dikolek di pos ini
-        const collectedSet = new Set((r.collectedSamples || []).map(s => String(s).trim().toUpperCase()));
-        if (collectedSet.has(jenisAktif)) return false;
+     const collectedSet = new Set((r.collectedSamples || []).map(s => String(s).trim().toUpperCase()));
+     const markedMissingInQC = isSampleMarkedMissingInQC(r.id_scanreg, jenisAktif);
+
+     // Jika sudah terkolek DAN tidak ditandai minus di QC, baru dianggap selesai
+     if (collectedSet.has(jenisAktif) && !markedMissingInQC) return false;
 
         return true;
       });
@@ -2202,8 +2205,9 @@ function getFilteredInterimLogs(filterElementId = 'exportPosFilter', periodEleme
         : (appState.todaySampelLogs || appState.recentSampel || []);
 
       const terkolekLogs = sourceLogs.filter(item =>
-        String(item.status || '').trim().toUpperCase() === 'TERKOLEK'
-      );
+     String(item.status || '').trim().toUpperCase() === 'TERKOLEK' &&
+     !isSampleMarkedMissingInQC(item.id_scanreg, item.jenis)
+   );
 
       const filtered = targetPos === 'ALL'
         ? terkolekLogs
@@ -2483,6 +2487,15 @@ function printInterimSamplesManifest(filterElementId = 'exportPosFilter', period
       a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
       a.download = `Audit_Sinkronisasi_Pos_vs_QC_${appState.today}.csv`;
       a.click();
+    }
+
+    // Helper: Cek apakah peserta ini ditandai minus (-JENIS) pada data QC_
+    function isSampleMarkedMissingInQC(idScanreg, jenisSampel) {
+      if (!appState || !Array.isArray(appState.qcList)) return false;
+      const qcRecord = appState.qcList.find(q => String(q.id_scanreg).trim() === String(idScanreg).trim());
+      if (!qcRecord || !qcRecord.note) return false;
+      const regexMinus = new RegExp('(^|\\s|,)-' + jenisSampel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\b|\\s|,|$)', 'i');
+      return regexMinus.test(String(qcRecord.note));
     }
   </script>
 </body>
