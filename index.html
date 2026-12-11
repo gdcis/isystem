@@ -638,6 +638,7 @@
             <input type="text" id="uPin" required placeholder="PIN" class="border rounded-lg px-2.5 py-2 text-xs">
             <input type="text" id="uNama" required placeholder="Nama Lengkap" class="border rounded-lg px-2.5 py-2 text-xs">
             <select id="uRole" class="border rounded-lg px-2.5 py-2 text-xs font-bold">
+              <option value="KLINIK">KLINIK (Transaksi SIMRS)</option>
               <option value="PETUGAS">PETUGAS (Umum)</option>
               <option value="REG">REG (Daftar)</option>
               <option value="DOKTER">DOKTER (Pemfis)</option>
@@ -783,6 +784,9 @@ const ROLE_MENUS = {
     { id: 'rekap', label: 'Rekap Harian' },
     { id: 'config', label: 'Config' }
   ],
+  KLINIK: [
+    { id: 'sudah-reg', label: 'Sudah REG (Klinik)' }
+  ],
   PETUGAS: [
     { id: 'scan', label: 'Scan REG/QC' },
     { id: 'sudah-reg', label: 'Sudah REG' },
@@ -871,14 +875,25 @@ const ROLE_MENUS = {
       document.getElementById('mainApp').classList.remove('hidden');
       document.getElementById('badgeRole').textContent = currentUser.role;
 
-      const allowedMenus = ROLE_MENUS[currentUser.role] || ROLE_MENUS.REG;
-      document.getElementById('bottomNavContainer').innerHTML = allowedMenus.map(m => `
-        <button onclick="switchTab('${m.id}')" id="nav-${m.id}" class="nav-btn flex-1 py-2.5 text-center truncate px-1">
+      const allowedMenus = ROLE_MENUS[currentUser.role] || ROLE_MENUS.PETUGAS;
+      const navContainer = document.getElementById('bottomNavContainer');
+      navContainer.innerHTML = allowedMenus.map(m => `
+        <button type="button" onclick="switchTab('${m.id}')" id="nav-${m.id}" class="nav-btn flex-1 py-2.5 text-center truncate px-1">
           ${m.label}
         </button>
       `).join('');
 
-      if (currentUser.role === 'QC') {
+      // Jika role hanya memiliki 1 menu (seperti KLINIK), sembunyikan bilah navigasi bawah agar layar lebih fokus
+      if (navContainer.parentElement) {
+        navContainer.parentElement.classList.toggle('hidden', allowedMenus.length <= 1);
+      }
+
+      if (currentUser.role === 'KLINIK') {
+        const filterKlinik = document.getElementById('filterKlinikSudahReg');
+        const filterTgl = document.getElementById('filterTglSudahReg');
+        if (filterKlinik) filterKlinik.value = 'BELUM_KLINIK';
+        if (filterTgl) filterTgl.value = 'TODAY';
+      } else if (currentUser.role === 'QC') {
         document.getElementById('scanModeSwitcher').classList.add('hidden');
         setScanMode('qc');
       } else if (currentUser.role === 'REG') {
