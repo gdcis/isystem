@@ -447,19 +447,19 @@
         </div>
       </section>
 
-<!-- TAB: DAFTAR SUDAH SCANREG & REGISTRASI SIMRS KLINIK -->
+<!-- TAB: DAFTAR SUDAH SCANREG & MONITORING TRANSAKSI KLINIK -->
 <section id="tab-sudah-reg" class="tab-panel hidden space-y-3">
   <div class="bg-white rounded-2xl shadow-sm p-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
       <div>
-        <h2 class="font-bold text-base text-slate-800">Daftar Peserta Sudah ScanREG_ & Registrasi SIMRS</h2>
+        <h2 class="font-bold text-base text-slate-800">Daftar Peserta Sudah ScanREG_ & Transaksi Klinik</h2>
         <p class="text-xs text-slate-500" id="countSudahRegLabel">Menampilkan 0 peserta</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <select id="filterSimrsSudahReg" onchange="renderSudahReg()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-blue-50 text-blue-900">
-          <option value="ALL">Semua Status SIMRS</option>
-          <option value="BELUM_SIMRS">Belum Reg SIMRS</option>
-          <option value="SUDAH_SIMRS">Sudah Reg SIMRS</option>
+        <select id="filterKlinikSudahReg" onchange="renderSudahReg()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-blue-50 text-blue-900">
+          <option value="ALL">Semua Status Klinik</option>
+          <option value="BELUM_KLINIK">Belum Transaksi Klinik</option>
+          <option value="SUDAH_KLINIK">Sudah Transaksi Klinik</option>
         </select>
         <select id="filterTglSudahReg" onchange="renderSudahReg()" class="border rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-50">
           <option value="ALL">Semua Tanggal</option>
@@ -474,14 +474,14 @@
         <thead>
           <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
             <th class="p-2.5">ID Reg</th>
+            <th class="p-2.5">No. Reg</th>
             <th class="p-2.5">No / NIK</th>
             <th class="p-2.5">Nama Peserta</th>
-            <th class="p-2.5">No. Reg SIMRS</th>
             <th class="p-2.5">Tgl & Jam</th>
             <th class="p-2.5">Lokasi / Paket</th>
             <th class="p-2.5">StatusMCU & Ket</th>
             <th class="p-2.5 text-center">Status QC</th>
-            <th class="p-2.5 text-right">Aksi Klinik</th>
+            <th class="p-2.5 text-right">Transaksi Klinik</th>
           </tr>
         </thead>
         <tbody id="tbodySudahReg" class="divide-y"></tbody>
@@ -946,14 +946,14 @@ const ROLE_MENUS = {
       if (!appState) return;
       const q = (document.getElementById('searchSudahReg').value || '').toLowerCase();
       const tglFilter = document.getElementById('filterTglSudahReg').value;
-      const simrsFilter = document.getElementById('filterSimrsSudahReg')?.value || 'ALL';
+      const klinikFilter = document.getElementById('filterKlinikSudahReg')?.value || 'ALL';
 
       const rows = (appState.regList || []).filter(r => {
-        const hasNoReg = Boolean(String(r.noReg || '').trim());
-        const matchSimrs =
-          simrsFilter === 'ALL' ||
-          (simrsFilter === 'BELUM_SIMRS' && !hasNoReg) ||
-          (simrsFilter === 'SUDAH_SIMRS' && hasNoReg);
+        const isDoneKlinik = /\[TRANSAKSI KLINIK:.*?\]/i.test(String(r.keterangan || ''));
+        const matchKlinik =
+          klinikFilter === 'ALL' ||
+          (klinikFilter === 'BELUM_KLINIK' && !isDoneKlinik) ||
+          (klinikFilter === 'SUDAH_KLINIK' && isDoneKlinik);
 
         const matchTgl = tglFilter === 'ALL' || r.tglMCU === appState.today;
         const matchText =
@@ -963,47 +963,80 @@ const ROLE_MENUS = {
           String(r.noReg || '').toLowerCase().includes(q) ||
           String(r.id_scanreg).toLowerCase().includes(q) ||
           String(r.lokasi).toLowerCase().includes(q);
-        return matchSimrs && matchTgl && matchText;
+        return matchKlinik && matchTgl && matchText;
       });
 
-      const belumSimrsTotal = (appState.regList || []).filter(r => !String(r.noReg || '').trim()).length;
+      const belumKlinikCount = (appState.regList || []).filter(r =>
+        !/\[TRANSAKSI KLINIK:.*?\]/i.test(String(r.keterangan || ''))
+      ).length;
+
       document.getElementById('countSudahRegLabel').textContent =
-        `Menampilkan ${rows.length} dari ${appState.regList.length} data ScanREG_ (${belumSimrsTotal} belum memiliki No. Reg SIMRS)`;
+        `Menampilkan ${rows.length} dari ${appState.regList.length} data ScanREG_ (${belumKlinikCount} menunggu transaksi klinik)`;
 
       document.getElementById('tbodySudahReg').innerHTML = rows.slice(0, 150).map(r => {
-        const noRegClean = String(r.noReg || '').trim();
+        const ketStr = String(r.keterangan || '');
+        const matchTag = ketStr.match(/\[TRANSAKSI KLINIK:\s*(.*?)\]/i);
+        const isDoneKlinik = Boolean(matchTag);
+        const infoKlinik = matchTag ? matchTag[1] : '';
+        const cleanKet = ketStr.replace(/\[TRANSAKSI KLINIK:.*?\]/gi, '').trim();
+
         return `
-        <tr class="hover:bg-slate-50">
+        <tr class="${isDoneKlinik ? 'bg-emerald-50/40' : 'hover:bg-slate-50'}">
           <td class="p-2.5 font-mono text-xs font-bold text-blue-700">${r.id_scanreg}</td>
+          <td class="p-2.5 font-mono text-xs font-extrabold text-indigo-800">${r.noReg || '-'}</td>
           <td class="p-2.5 font-mono text-xs">${r.nomor} <span class="block text-slate-400">${r.nik || '-'}</span></td>
           <td class="p-2.5 font-semibold text-slate-900">
             ${r.nama}
             <span class="block text-[11px] font-normal text-slate-400">TTL: ${formatDisplayDateDMMMYYYY(r.tglLahir) || '-'} | JK: ${r.jk || '-'}</span>
           </td>
-          <td class="p-2.5 font-mono text-xs">
-            ${noRegClean
-              ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-extrabold">${noRegClean}</span>`
-              : `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[11px]">Belum Reg</span>`}
-          </td>
           <td class="p-2.5 text-xs">${r.tglMCU} <span class="block font-mono text-slate-500">${r.jamReg || ''}</span></td>
           <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-blue-700">Paket ${r.paket}</span></td>
           <td class="p-2.5 text-xs">
             <span class="px-2 py-0.5 rounded font-semibold ${r.statusMCU === 'Baru' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}">${r.statusMCU}</span>
-            ${r.keterangan ? `<span class="block text-[11px] text-slate-500 mt-0.5">${r.keterangan}</span>` : ''}
+            ${cleanKet ? `<span class="block text-[11px] text-slate-500 mt-0.5">${cleanKet}</span>` : ''}
           </td>
           <td class="p-2.5 text-center">
             ${r.sudahQC
               ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Sudah QC</span>'
               : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Belum QC</span>'}
           </td>
-          <td class="p-2.5 text-right">
-            <button type="button" onclick='openRegSimrsModal("${r.id_scanreg}")'
-              class="${noRegClean ? 'bg-slate-200 hover:bg-slate-300 text-slate-800' : 'bg-blue-700 hover:bg-blue-800 text-white shadow-sm'} px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">
-              ${noRegClean ? 'Edit No.Reg' : 'Registrasi'}
-            </button>
+          <td class="p-2.5 text-right whitespace-nowrap">
+            ${isDoneKlinik
+              ? `<div class="inline-flex flex-col items-end gap-0.5">
+                   <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold">✓ Sudah Transaksi</span>
+                   <span class="text-[10px] text-slate-500">${infoKlinik} • <button type="button" onclick='toggleTransaksiKlinik("${r.id_scanreg}", true)' class="text-rose-600 hover:underline">Batal</button></span>
+                 </div>`
+              : `<button type="button" onclick='toggleTransaksiKlinik("${r.id_scanreg}", false)'
+                   class="bg-blue-700 hover:bg-blue-800 active:scale-95 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
+                   Proses Klinik
+                 </button>`}
           </td>
         </tr>
       `}).join('');
+    }
+
+    async function toggleTransaksiKlinik(idScanreg, isCancel = false) {
+      const target = (appState.regList || []).find(r => String(r.id_scanreg) === String(idScanreg));
+      if (!target) return;
+
+      // Pembaruan tampilan seketika (Optimistic UI) agar petugas klinik langsung lanjut ke peserta berikutnya tanpa menunggu loading
+      const cleanKet = String(target.keterangan || '').replace(/\[TRANSAKSI KLINIK:.*?\]/gi, '').trim();
+      if (isCancel) {
+        target.keterangan = cleanKet;
+      } else {
+        const jamNow = new Date().toTimeString().slice(0, 5);
+        const tag = `[TRANSAKSI KLINIK: ${currentUser.nama} ${jamNow}]`;
+        target.keterangan = cleanKet ? `${cleanKet} ${tag}` : tag;
+      }
+      renderSudahReg();
+
+      // Simpan di latar belakang ke Google Sheets
+      await postGAS({
+        action: 'markTransaksiKlinik',
+        id_scanreg: idScanreg,
+        petugas: currentUser.nama,
+        cancel: isCancel
+      });
     }
 
     function openRegSimrsModal(idScanreg) {
