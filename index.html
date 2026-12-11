@@ -447,20 +447,25 @@
         </div>
       </section>
 
-      <!-- TAB: DAFTAR SUDAH SCANREG -->
+<!-- TAB: DAFTAR SUDAH SCANREG & REGISTRASI SIMRS KLINIK -->
 <section id="tab-sudah-reg" class="tab-panel hidden space-y-3">
   <div class="bg-white rounded-2xl shadow-sm p-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
       <div>
-        <h2 class="font-bold text-base text-slate-800">Daftar Peserta Sudah ScanREG_</h2>
+        <h2 class="font-bold text-base text-slate-800">Daftar Peserta Sudah ScanREG_ & Registrasi SIMRS</h2>
         <p class="text-xs text-slate-500" id="countSudahRegLabel">Menampilkan 0 peserta</p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <select id="filterSimrsSudahReg" onchange="renderSudahReg()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-blue-50 text-blue-900">
+          <option value="ALL">Semua Status SIMRS</option>
+          <option value="BELUM_SIMRS">Belum Reg SIMRS</option>
+          <option value="SUDAH_SIMRS">Sudah Reg SIMRS</option>
+        </select>
         <select id="filterTglSudahReg" onchange="renderSudahReg()" class="border rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-50">
           <option value="ALL">Semua Tanggal</option>
           <option value="TODAY">Hari Ini Saja</option>
         </select>
-        <input type="text" id="searchSudahReg" oninput="renderSudahReg()" placeholder="Cari Nama / NIK / ID Reg / Lokasi..."
+        <input type="text" id="searchSudahReg" oninput="renderSudahReg()" placeholder="Cari Nama / NIK / No.Reg / ID Reg..."
           class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-64">
       </div>
     </div>
@@ -471,10 +476,12 @@
             <th class="p-2.5">ID Reg</th>
             <th class="p-2.5">No / NIK</th>
             <th class="p-2.5">Nama Peserta</th>
+            <th class="p-2.5">No. Reg SIMRS</th>
             <th class="p-2.5">Tgl & Jam</th>
             <th class="p-2.5">Lokasi / Paket</th>
             <th class="p-2.5">StatusMCU & Ket</th>
             <th class="p-2.5 text-center">Status QC</th>
+            <th class="p-2.5 text-right">Aksi Klinik</th>
           </tr>
         </thead>
         <tbody id="tbodySudahReg" class="divide-y"></tbody>
@@ -725,6 +732,36 @@
     </form>
   </div>
 
+<!-- MODAL INPUT NO. REG SIMRS KLINIK -->
+<div id="modalRegSimrs" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+  <form onsubmit="submitRegSimrsForm(event)" class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+    <div class="flex items-center justify-between border-b pb-2">
+      <div>
+        <h3 class="font-bold text-base text-slate-900">Registrasi SIMRS Klinik</h3>
+        <p class="text-[11px] text-slate-500">Input Nomor Registrasi SIMRS dari data ScanREG onsite</p>
+      </div>
+      <button type="button" onclick="closeRegSimrsModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">×</button>
+    </div>
+
+    <input type="hidden" id="simrsIdScanreg">
+
+    <div id="simrsParticipantSummary" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1"></div>
+
+    <div>
+      <label class="block text-xs font-bold text-slate-700 mb-1">Nomor Registrasi SIMRS (No_Reg_) *</label>
+      <input type="text" id="simrsNoRegInput" required placeholder="Masukkan No. Reg dari SIMRS..."
+        class="w-full border-2 border-blue-600 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold uppercase focus:outline-none">
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2 border-t">
+      <button type="button" onclick="closeRegSimrsModal()" class="px-4 py-2 rounded-lg text-xs bg-slate-200 font-bold">Batal</button>
+      <button type="submit" id="btnSubmitSimrs" class="px-4 py-2 rounded-lg text-xs bg-blue-700 hover:bg-blue-800 text-white font-bold shadow">
+        Simpan No. Reg SIMRS
+      </button>
+    </div>
+  </form>
+</div>
+  
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbxHllrhgvUCPnsIQ86OGVQbfgYIxPl4bmujFlCfYRQGIShevCX8U6dslmbb9iEAT0lacQ/exec';
     let currentUser = null;
@@ -906,43 +943,107 @@ const ROLE_MENUS = {
     }
 
     function renderSudahReg() {
-  if (!appState) return;
-  const q = (document.getElementById('searchSudahReg').value || '').toLowerCase();
-  const tglFilter = document.getElementById('filterTglSudahReg').value;
+      if (!appState) return;
+      const q = (document.getElementById('searchSudahReg').value || '').toLowerCase();
+      const tglFilter = document.getElementById('filterTglSudahReg').value;
+      const simrsFilter = document.getElementById('filterSimrsSudahReg')?.value || 'ALL';
 
-  const rows = (appState.regList || []).filter(r => {
-    const matchTgl = tglFilter === 'ALL' || r.tglMCU === appState.today;
-    const matchText =
-      String(r.nama).toLowerCase().includes(q) ||
-      String(r.nik).toLowerCase().includes(q) ||
-      String(r.nomor).toLowerCase().includes(q) ||
-      String(r.id_scanreg).toLowerCase().includes(q) ||
-      String(r.lokasi).toLowerCase().includes(q);
-    return matchTgl && matchText;
-  });
+      const rows = (appState.regList || []).filter(r => {
+        const hasNoReg = Boolean(String(r.noReg || '').trim());
+        const matchSimrs =
+          simrsFilter === 'ALL' ||
+          (simrsFilter === 'BELUM_SIMRS' && !hasNoReg) ||
+          (simrsFilter === 'SUDAH_SIMRS' && hasNoReg);
 
-  document.getElementById('countSudahRegLabel').textContent = `Menampilkan ${rows.length} dari ${appState.regList.length} data ScanREG_`;
+        const matchTgl = tglFilter === 'ALL' || r.tglMCU === appState.today;
+        const matchText =
+          String(r.nama).toLowerCase().includes(q) ||
+          String(r.nik).toLowerCase().includes(q) ||
+          String(r.nomor).toLowerCase().includes(q) ||
+          String(r.noReg || '').toLowerCase().includes(q) ||
+          String(r.id_scanreg).toLowerCase().includes(q) ||
+          String(r.lokasi).toLowerCase().includes(q);
+        return matchSimrs && matchTgl && matchText;
+      });
 
-  document.getElementById('tbodySudahReg').innerHTML = rows.slice(0, 150).map(r => `
-    <tr class="hover:bg-slate-50">
-      <td class="p-2.5 font-mono text-xs font-bold text-blue-700">${r.id_scanreg}</td>
-      <td class="p-2.5 font-mono text-xs">${r.nomor} <span class="block text-slate-400">${r.nik || '-'}</span></td>
-      <td class="p-2.5 font-semibold text-slate-900">${r.nama} <span class="block text-[11px] font-normal text-slate-400">Petugas: ${r.petugas || '-'}</span></td>
-      <td class="p-2.5 text-xs">${r.tglMCU} <span class="block font-mono text-slate-500">${r.jamReg || ''}</span></td>
-      <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-blue-700">Paket ${r.paket}</span></td>
-      <td class="p-2.5 text-xs">
-        <span class="px-2 py-0.5 rounded font-semibold ${r.statusMCU === 'Baru' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}">${r.statusMCU}</span>
-        ${r.keterangan ? `<span class="block text-[11px] text-slate-500 mt-0.5">${r.keterangan}</span>` : ''}
-      </td>
-      <td class="p-2.5 text-center">
-        ${r.sudahQC
-          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Sudah QC</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Belum QC</span>'}
-      </td>
-    </tr>
-  `).join('');
-}
+      const belumSimrsTotal = (appState.regList || []).filter(r => !String(r.noReg || '').trim()).length;
+      document.getElementById('countSudahRegLabel').textContent =
+        `Menampilkan ${rows.length} dari ${appState.regList.length} data ScanREG_ (${belumSimrsTotal} belum memiliki No. Reg SIMRS)`;
 
+      document.getElementById('tbodySudahReg').innerHTML = rows.slice(0, 150).map(r => {
+        const noRegClean = String(r.noReg || '').trim();
+        return `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono text-xs font-bold text-blue-700">${r.id_scanreg}</td>
+          <td class="p-2.5 font-mono text-xs">${r.nomor} <span class="block text-slate-400">${r.nik || '-'}</span></td>
+          <td class="p-2.5 font-semibold text-slate-900">
+            ${r.nama}
+            <span class="block text-[11px] font-normal text-slate-400">TTL: ${formatDisplayDateDMMMYYYY(r.tglLahir) || '-'} | JK: ${r.jk || '-'}</span>
+          </td>
+          <td class="p-2.5 font-mono text-xs">
+            ${noRegClean
+              ? `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-extrabold">${noRegClean}</span>`
+              : `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[11px]">Belum Reg</span>`}
+          </td>
+          <td class="p-2.5 text-xs">${r.tglMCU} <span class="block font-mono text-slate-500">${r.jamReg || ''}</span></td>
+          <td class="p-2.5 text-xs">${r.lokasi || '-'} <span class="block font-bold text-blue-700">Paket ${r.paket}</span></td>
+          <td class="p-2.5 text-xs">
+            <span class="px-2 py-0.5 rounded font-semibold ${r.statusMCU === 'Baru' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}">${r.statusMCU}</span>
+            ${r.keterangan ? `<span class="block text-[11px] text-slate-500 mt-0.5">${r.keterangan}</span>` : ''}
+          </td>
+          <td class="p-2.5 text-center">
+            ${r.sudahQC
+              ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Sudah QC</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Belum QC</span>'}
+          </td>
+          <td class="p-2.5 text-right">
+            <button type="button" onclick='openRegSimrsModal("${r.id_scanreg}")'
+              class="${noRegClean ? 'bg-slate-200 hover:bg-slate-300 text-slate-800' : 'bg-blue-700 hover:bg-blue-800 text-white shadow-sm'} px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">
+              ${noRegClean ? 'Edit No.Reg' : 'Registrasi'}
+            </button>
+          </td>
+        </tr>
+      `}).join('');
+    }
+
+    function openRegSimrsModal(idScanreg) {
+      const reg = (appState.regList || []).find(r => String(r.id_scanreg) === String(idScanreg));
+      if (!reg) return;
+
+      document.getElementById('simrsIdScanreg').value = reg.id_scanreg;
+      document.getElementById('simrsNoRegInput').value = reg.noReg || '';
+      document.getElementById('simrsParticipantSummary').innerHTML = `
+        <div class="font-extrabold text-sm text-slate-900">${reg.nama}</div>
+        <div class="font-mono text-slate-600">No. ${reg.nomor} | NIK: ${reg.nik || '-'}</div>
+        <div class="text-slate-600">TTL: <b>${formatDisplayDateDMMMYYYY(reg.tglLahir) || '-'}</b> | JK: <b>${reg.jk || '-'}</b> | Paket: <b>${reg.paket}</b></div>
+        <div class="text-slate-500">Dept / Lokasi: ${reg.departement || '-'} / ${reg.lokasi || '-'}</div>
+      `;
+
+      document.getElementById('modalRegSimrs').classList.replace('hidden', 'flex');
+      setTimeout(() => document.getElementById('simrsNoRegInput').focus(), 100);
+    }
+
+    function closeRegSimrsModal() {
+      document.getElementById('modalRegSimrs').classList.replace('flex', 'hidden');
+    }
+
+    async function submitRegSimrsForm(e) {
+      e.preventDefault();
+      const idScanreg = document.getElementById('simrsIdScanreg').value;
+      const noReg = document.getElementById('simrsNoRegInput').value.trim().toUpperCase();
+      if (!idScanreg || !noReg) return;
+
+      closeRegSimrsModal();
+      showAlert('Menyimpan No. Reg SIMRS...', 'bg-slate-200 text-slate-800');
+
+      await postGAS({
+        action: 'updateNoRegSIMRS',
+        id_scanreg: idScanreg,
+        noReg: noReg,
+        petugas: currentUser.nama
+      });
+    }
+    
 function renderSudahQC() {
   if (!appState) return;
   const q = (document.getElementById('searchSudahQC').value || '').toLowerCase();
