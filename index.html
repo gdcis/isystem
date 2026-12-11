@@ -553,6 +553,62 @@
             <tbody id="tbodyRekap" class="divide-y"></tbody>
           </table>
         </div>
+        <!-- PANEL REKONSILIASI AUDIT POS SAMPEL VS QC -->
+<div class="bg-white rounded-2xl shadow-sm p-4 border border-indigo-200 space-y-3">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <h3 class="font-bold text-sm text-indigo-950">Rekonsiliasi & Audit Sinkronisasi Pos Sampel vs QC</h3>
+      <p class="text-[11px] text-slate-500">Membandingkan input fisik petugas pos dengan asumsi kelengkapan dari QC admin</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="auditPeriodFilter" onchange="renderReconciliationAudit()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50">
+        <option value="TODAY">Hari Ini</option>
+        <option value="ALL_DAYS">Semua Hari (Total MCU)</option>
+      </select>
+      <button type="button" onclick="exportAuditDiscrepancyCSV()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+        Export CSV Selisih Audit
+      </button>
+    </div>
+  </div>
+
+  <!-- Tabel Matriks Perbandingan Per Pos -->
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs border-collapse">
+      <thead>
+        <tr class="bg-indigo-50 text-indigo-950">
+          <th class="p-2 border">Pos Sampel</th>
+          <th class="p-2 border text-center">Total Terkolek</th>
+          <th class="p-2 border text-center text-emerald-700">Scan Fisik Pos</th>
+          <th class="p-2 border text-center text-amber-700">Auto-QC (Belum Scan Pos)</th>
+          <th class="p-2 border text-center text-rose-700">Sudah Pos, Belum QC</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyAuditMatrix" class="divide-y"></tbody>
+    </table>
+  </div>
+
+  <!-- Daftar Nama Peserta yang Perlu Dicek Fisik (Auto-QC atau Belum QC) -->
+  <div class="space-y-1.5 pt-1">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-bold text-slate-700">Daftar Peserta Selisih (Wajib Cocokkan Fisik Tabung / Alat):</span>
+      <span id="badgeAuditSelisihCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">0 Item</span>
+    </div>
+    <div class="overflow-x-auto max-h-60">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr class="bg-slate-100 text-slate-600">
+            <th class="p-2">No / NIK</th>
+            <th class="p-2">Nama Peserta</th>
+            <th class="p-2">Pos Sampel</th>
+            <th class="p-2">Status Ketidaksinkronan</th>
+            <th class="p-2">Keterangan Sumber</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyAuditSelisihList" class="divide-y"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
       </section>
 
       <!-- TAB: ADMIN CONFIG -->
@@ -846,6 +902,7 @@ const ROLE_MENUS = {
       renderSudahQC();
       setupInterimExportFilters();
       renderPendingPosList();
+      renderReconciliationAudit();
     }
 
     function renderSudahReg() {
@@ -2123,6 +2180,127 @@ function printInterimSamplesManifest(filterElementId = 'exportPosFilter', period
         printFrame.contentWindow.focus();
         printFrame.contentWindow.print();
       }, 300);
+    }
+
+    function getAuditReconciliationData() {
+      const cols = appState.config.sampleColumns || [];
+      const period = document.getElementById('auditPeriodFilter')?.value || 'TODAY';
+      const logs = (period === 'ALL_DAYS' ? (appState.allSampelLogs || []) : (appState.todaySampelLogs || []))
+        .filter(l => String(l.status || '').toUpperCase() === 'TERKOLEK');
+
+      const qcSet = new Set((appState.qcList || []).map(q => String(q.id_scanreg).trim()));
+      const matrix = [];
+      const discrepancies = [];
+
+      cols.forEach(col => {
+        const colLogs = logs.filter(l => String(l.jenis || '').toUpperCase() === col.toUpperCase());
+        let fisikPos = 0;
+        let autoQC = 0;
+        let posBelumQC = 0;
+
+        colLogs.forEach(l => {
+          const isAuto = String(l.petugas || '').toUpperCase().startsWith('AUTO-QC');
+          const hasQC = qcSet.has(String(l.id_scanreg).trim());
+
+          if (isAuto) {
+            autoQC++;
+            discrepancies.push({
+              nomor: l.nomor,
+              nik: l.nik,
+              nama: l.nama,
+              jenis: col,
+              tipe: 'AUTO-QC (Belum Input di Pos)',
+              sumber: l.petugas,
+              tanggal: l.tanggal || appState.today
+            });
+          } else {
+            fisikPos++;
+            if (!hasQC) {
+              posBelumQC++;
+              discrepancies.push({
+                nomor: l.nomor,
+                nik: l.nik,
+                nama: l.nama,
+                jenis: col,
+                tipe: 'Sudah di Pos, Belum QC Kembali',
+                sumber: `Pos: ${l.petugas} (${l.jam})`,
+                tanggal: l.tanggal || appState.today
+              });
+            }
+          }
+        });
+
+        matrix.push({
+          pos: col,
+          total: colLogs.length,
+          fisikPos,
+          autoQC,
+          posBelumQC
+        });
+      });
+
+      return { period, matrix, discrepancies };
+    }
+
+    function renderReconciliationAudit() {
+      if (!appState) return;
+      const tbodyMatrix = document.getElementById('tbodyAuditMatrix');
+      const tbodyList = document.getElementById('tbodyAuditSelisihList');
+      const badgeCount = document.getElementById('badgeAuditSelisihCount');
+      if (!tbodyMatrix || !tbodyList) return;
+
+      const { matrix, discrepancies } = getAuditReconciliationData();
+
+      tbodyMatrix.innerHTML = matrix.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2 border font-bold text-slate-800">${m.pos}</td>
+          <td class="p-2 border text-center font-extrabold text-blue-700">${m.total}</td>
+          <td class="p-2 border text-center font-bold text-emerald-700">${m.fisikPos}</td>
+          <td class="p-2 border text-center font-bold ${m.autoQC > 0 ? 'bg-amber-50 text-amber-800' : 'text-slate-400'}">${m.autoQC}</td>
+          <td class="p-2 border text-center font-bold ${m.posBelumQC > 0 ? 'bg-rose-50 text-rose-700' : 'text-slate-400'}">${m.posBelumQC}</td>
+        </tr>
+      `).join('');
+
+      badgeCount.textContent = `${discrepancies.length} Item Selisih`;
+      tbodyList.innerHTML = discrepancies.slice(0, 150).map(d => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2 font-mono">${d.nomor} <span class="block text-[10px] text-slate-400">${d.nik || '-'}</span></td>
+          <td class="p-2 font-semibold">${d.nama}</td>
+          <td class="p-2 font-bold text-indigo-700">${d.jenis}</td>
+          <td class="p-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.tipe.startsWith('AUTO-QC') ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-800'}">
+              ${d.tipe}
+            </span>
+          </td>
+          <td class="p-2 text-[11px] text-slate-600">${d.sumber}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="p-3 text-center text-emerald-700 font-semibold">100% Sinkron — Seluruh sampel cocok antara Scan Fisik Pos dan QC!</td></tr>`;
+    }
+
+    function exportAuditDiscrepancyCSV() {
+      if (!appState) return;
+      const { period, matrix, discrepancies } = getAuditReconciliationData();
+      const lines = [
+        `LAPORAN REKONSILIASI POS SAMPEL VS QC`,
+        `Periode,${period === 'ALL_DAYS' ? 'Semua Hari (Total MCU)' : 'Hari Ini (' + appState.today + ')'}`,
+        ``,
+        `RINGKASAN PER POS`,
+        `Pos_Sampel,Total_Terkolek,Scan_Fisik_Pos,Auto_QC_Tanpa_Scan_Pos,Sudah_Pos_Belum_QC`
+      ];
+
+      matrix.forEach(m => lines.push(`${m.pos},${m.total},${m.fisikPos},${m.autoQC},${m.posBelumQC}`));
+      lines.push(``);
+      lines.push(`DAFTAR PESERTA SELISIH (PERLU CEK FISIK)`);
+      lines.push(`No,Tanggal,Nomor_Peserta,NIK,Nama_Peserta,Pos_Sampel,Status_Selisih,Sumber`);
+
+      discrepancies.forEach((d, idx) => {
+        lines.push([idx + 1, d.tanggal, d.nomor, `"${d.nik || ''}"`, `"${d.nama}"`, d.jenis, `"${d.tipe}"`, `"${d.sumber}"`].join(','));
+      });
+
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `Audit_Sinkronisasi_Pos_vs_QC_${appState.today}.csv`;
+      a.click();
     }
   </script>
 </body>
