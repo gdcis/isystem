@@ -2372,7 +2372,10 @@ function printInterimSamplesManifest(filterElementId = 'exportPosFilter', period
       const cols = appState.config.sampleColumns || [];
       const period = document.getElementById('auditPeriodFilter')?.value || 'TODAY';
       const logs = (period === 'ALL_DAYS' ? (appState.allSampelLogs || []) : (appState.todaySampelLogs || []))
-        .filter(l => String(l.status || '').toUpperCase() === 'TERKOLEK');
+        .filter(l =>
+          String(l.status || '').toUpperCase() === 'TERKOLEK' &&
+          !isSampleMarkedMissingInQC(l.id_scanreg, l.jenis)
+        );
 
       const qcSet = new Set((appState.qcList || []).map(q => String(q.id_scanreg).trim()));
       const matrix = [];
