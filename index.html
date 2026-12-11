@@ -385,14 +385,18 @@
       <p class="text-[11px] text-slate-500">Rekap real-time sampel status TERKOLEK hari ini sampai waktu sekarang</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <select id="exportPosFilter" onchange="renderInterimSampleSummary()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50"></select>
-      <button type="button" onclick="exportInterimSamplesCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-        Export CSV
-      </button>
-      <button type="button" onclick="printInterimSamplesManifest()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-        Cetak Manifest
-      </button>
-    </div>
+  <select id="exportPeriodFilter" onchange="renderInterimSampleSummary()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-blue-50 text-blue-900">
+    <option value="TODAY">Hari Ini Saja</option>
+    <option value="ALL_DAYS">Total Selama MCU (Semua Hari)</option>
+  </select>
+  <select id="exportPosFilter" onchange="renderInterimSampleSummary()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50"></select>
+  <button type="button" onclick="exportInterimSamplesCSV('exportPosFilter', 'exportPeriodFilter')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+    Export CSV
+  </button>
+  <button type="button" onclick="printInterimSamplesManifest('exportPosFilter', 'exportPeriodFilter')" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+    Cetak Manifest
+  </button>
+</div>
   </div>
   <div id="interimPosSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
 </div>
@@ -523,14 +527,18 @@
     <p class="text-xs text-amber-800">Unduh jumlah sementara sampel yang sudah masuk di pos (berdasarkan LogSampel_ sampai jam sekarang).</p>
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <select id="exportRekapPosFilter" class="border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white"></select>
-    <button type="button" onclick="exportInterimSamplesCSV('exportRekapPosFilter')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-      Export CSV Pos
-    </button>
-    <button type="button" onclick="printInterimSamplesManifest('exportRekapPosFilter')" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-      Cetak Manifest
-    </button>
-  </div>
+  <select id="exportRekapPeriodFilter" class="border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white">
+    <option value="TODAY">Hari Ini Saja</option>
+    <option value="ALL_DAYS">Total Selama MCU (Semua Hari)</option>
+  </select>
+  <select id="exportRekapPosFilter" class="border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white"></select>
+  <button type="button" onclick="exportInterimSamplesCSV('exportRekapPosFilter', 'exportRekapPeriodFilter')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+    Export CSV Pos
+  </button>
+  <button type="button" onclick="printInterimSamplesManifest('exportRekapPosFilter', 'exportRekapPeriodFilter')" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+    Cetak Manifest
+  </button>
+</div>
 </div>
         <div class="bg-white rounded-2xl shadow-sm p-4">
           <div class="flex justify-between items-center mb-3">
@@ -1940,40 +1948,48 @@ function setupInterimExportFilters() {
   renderInterimSampleSummary();
 }
 
-function getFilteredInterimLogs(filterElementId = 'exportPosFilter') {
-  const sel = document.getElementById(filterElementId);
-  let targetPos = sel ? sel.value : 'ALL';
+function getFilteredInterimLogs(filterElementId = 'exportPosFilter', periodElementId = 'exportPeriodFilter') {
+      const selPos = document.getElementById(filterElementId);
+      const selPeriod = document.getElementById(periodElementId);
+      let targetPos = (selPos && selPos.value) ? selPos.value : 'ALL';
+      const period = (selPeriod && selPeriod.value) ? selPeriod.value : 'TODAY';
 
-  // Kunci paksa jika role adalah POS_SAMPEL spesifik
-  if (currentUser.role === 'POS_SAMPEL' && currentUser.posSampel && currentUser.posSampel !== 'ALL') {
-    targetPos = currentUser.posSampel;
-  }
+      if (currentUser && currentUser.role === 'POS_SAMPEL' && currentUser.posSampel && currentUser.posSampel !== 'ALL') {
+        targetPos = currentUser.posSampel;
+      }
 
-  const allToday = (appState.todaySampelLogs || []).filter(item => item.status === 'TERKOLEK');
-  const filtered = targetPos === 'ALL'
-    ? allToday
-    : allToday.filter(item => item.jenis === targetPos);
+      const sourceLogs = period === 'ALL_DAYS'
+        ? (appState.allSampelLogs || appState.todaySampelLogs || [])
+        : (appState.todaySampelLogs || appState.recentSampel || []);
 
-  return { targetPos, logs: filtered };
-}
+      const terkolekLogs = sourceLogs.filter(item =>
+        String(item.status || '').trim().toUpperCase() === 'TERKOLEK'
+      );
+
+      const filtered = targetPos === 'ALL'
+        ? terkolekLogs
+        : terkolekLogs.filter(item => String(item.jenis || '').trim().toUpperCase() === targetPos.toUpperCase());
+
+      return { targetPos, period, logs: filtered };
+    }
 
 function renderInterimSampleSummary() {
-  const container = document.getElementById('interimPosSummaryCards');
-  if (!container || !appState) return;
+      const container = document.getElementById('interimPosSummaryCards');
+      if (!container || !appState) return;
 
-  const { targetPos, logs } = getFilteredInterimLogs('exportPosFilter');
-  const cols = targetPos === 'ALL' ? (appState.config.sampleColumns || []) : [targetPos];
+      const { targetPos, logs } = getFilteredInterimLogs('exportPosFilter', 'exportPeriodFilter');
+      const cols = targetPos === 'ALL' ? (appState.config.sampleColumns || []) : [targetPos];
 
-  container.innerHTML = cols.map(c => {
-    const count = logs.filter(l => l.jenis === c).length;
-    return `
-      <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5">
-        <span class="text-[11px] font-bold text-amber-900 block">${c}</span>
-        <span class="text-xl font-extrabold text-amber-700">${count} <span class="text-xs font-normal text-slate-500">sampel</span></span>
-      </div>
-    `;
-  }).join('');
-}
+      container.innerHTML = cols.map(c => {
+        const count = logs.filter(l => String(l.jenis || '').toUpperCase() === c.toUpperCase()).length;
+        return `
+          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5">
+            <span class="text-[11px] font-bold text-amber-900 block">${c}</span>
+            <span class="text-xl font-extrabold text-amber-700">${count} <span class="text-xs font-normal text-slate-500">sampel</span></span>
+          </div>
+        `;
+      }).join('');
+    }
 
 function exportInterimSamplesCSV(filterElementId = 'exportPosFilter') {
   if (!appState) return;
@@ -2030,71 +2046,84 @@ function exportInterimSamplesCSV(filterElementId = 'exportPosFilter') {
   a.click();
 }
 
-function printInterimSamplesManifest(filterElementId = 'exportPosFilter') {
-  if (!appState) return;
-  const { targetPos, logs } = getFilteredInterimLogs(filterElementId);
-  if (logs.length === 0) {
-    showAlert(`Belum ada sampel TERKOLEK untuk ${targetPos === 'ALL' ? 'semua pos' : 'Pos ' + targetPos} hari ini.`, 'bg-amber-100 text-amber-800');
-    return;
-  }
+function printInterimSamplesManifest(filterElementId = 'exportPosFilter', periodElementId = 'exportPeriodFilter') {
+      if (!appState) return;
+      const { targetPos, period, logs } = getFilteredInterimLogs(filterElementId, periodElementId);
+      if (logs.length === 0) {
+        showAlert(`Belum ada data sampel TERKOLEK untuk filter tersebut.`, 'bg-amber-100 text-amber-900');
+        return;
+      }
 
-  const nowStr = new Date().toTimeString().slice(0, 5);
-  const colsToCount = targetPos === 'ALL' ? (appState.config.sampleColumns || []) : [targetPos];
+      const nowStr = new Date().toTimeString().slice(0, 5);
+      const colsToCount = targetPos === 'ALL' ? (appState.config.sampleColumns || []) : [targetPos];
+      const periodLabel = period === 'ALL_DAYS' ? 'TOTAL SELAMA MCU (SEMUA HARI)' : `HARI INI (${appState.today})`;
 
-  const summaryRows = colsToCount.map(c => {
-    const jml = logs.filter(l => l.jenis === c).length;
-    return `<tr><td style="padding:6px;border:1px solid #ccc;font-weight:bold">${c}</td><td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:bold">${jml}</td></tr>`;
-  }).join('');
+      const summaryRows = colsToCount.map(c => {
+        const jml = logs.filter(l => String(l.jenis || '').toUpperCase() === c.toUpperCase()).length;
+        return `<tr><td style="padding:6px;border:1px solid #333;font-weight:bold">${c}</td><td style="padding:6px;border:1px solid #333;text-align:center;font-weight:bold">${jml}</td></tr>`;
+      }).join('');
 
-  const detailRows = logs.map((l, idx) => `
-    <tr>
-      <td style="padding:4px;border:1px solid #ccc;text-align:center">${idx + 1}</td>
-      <td style="padding:4px;border:1px solid #ccc;text-align:center">${l.jam}</td>
-      <td style="padding:4px;border:1px solid #ccc;text-align:center">${l.nomor}</td>
-      <td style="padding:4px;border:1px solid #ccc">${l.nama}</td>
-      <td style="padding:4px;border:1px solid #ccc;text-align:center;font-weight:bold">${l.jenis}</td>
-      <td style="padding:4px;border:1px solid #ccc">${l.petugas}</td>
-    </tr>
-  `).join('');
-
-  const win = window.open('', '_blank');
-  win.document.write(`
-    <html><head><title>Manifest Pengiriman Sampel - ${appState.today}</title></head>
-    <body style="font-family:Arial,sans-serif;font-size:12px;padding:20px">
-      <h2 style="margin:0">MANIFEST PENGIRIMAN SAMPEL SEMENTARA (MCU)</h2>
-      <p style="margin:4px 0 12px 0">Tanggal: <b>${appState.today}</b> | Waktu Cut-Off: <b>${nowStr} WIB</b> | Filter Pos: <b>${targetPos === 'ALL' ? 'SEMUA POS' : targetPos}</b></p>
-      
-      <table style="border-collapse:collapse;width:280px;margin-bottom:16px">
-        <thead><tr style="background:#f1f5f9"><th style="padding:6px;border:1px solid #ccc;text-align:left">Jenis Sampel</th><th style="padding:6px;border:1px solid #ccc">Jumlah</th></tr></thead>
-        <tbody>${summaryRows}
-          <tr style="background:#f8fafc"><td style="padding:6px;border:1px solid #ccc;font-weight:bold">TOTAL SAMPEL</td><td style="padding:6px;border:1px solid #ccc;text-align:center;font-weight:bold">${logs.length}</td></tr>
-        </tbody>
-      </table>
-
-      <table style="border-collapse:collapse;width:100%;margin-bottom:24px">
-        <thead><tr style="background:#f1f5f9">
-          <th style="padding:5px;border:1px solid #ccc">No</th>
-          <th style="padding:5px;border:1px solid #ccc">Jam</th>
-          <th style="padding:5px;border:1px solid #ccc">No. Peserta</th>
-          <th style="padding:5px;border:1px solid #ccc;text-align:left">Nama Peserta</th>
-          <th style="padding:5px;border:1px solid #ccc">Sampel</th>
-          <th style="padding:5px;border:1px solid #ccc;text-align:left">Petugas Pos</th>
-        </tr></thead>
-        <tbody>${detailRows}</tbody>
-      </table>
-
-      <table style="width:100%;margin-top:30px;text-align:center">
+      const detailRows = logs.map((l, idx) => `
         <tr>
-          <td>Diserahkan Oleh (Petugas MCU),<br><br><br><br><b>(${currentUser.nama})</b></td>
-          <td>Kurir Pengantar,<br><br><br><br>(______________________)</td>
-          <td>Diterima Oleh (Lab Klinik),<br><br><br><br>(______________________)</td>
+          <td style="padding:4px;border:1px solid #333;text-align:center">${idx + 1}</td>
+          <td style="padding:4px;border:1px solid #333;text-align:center">${l.tanggal || appState.today} ${l.jam || ''}</td>
+          <td style="padding:4px;border:1px solid #333;text-align:center">${l.nomor || '-'}</td>
+          <td style="padding:4px;border:1px solid #333">${l.nama || '-'}</td>
+          <td style="padding:4px;border:1px solid #333;text-align:center;font-weight:bold">${l.jenis || '-'}</td>
+          <td style="padding:4px;border:1px solid #333">${l.petugas || '-'}</td>
         </tr>
-      </table>
-      <script>window.onload = () => window.print();<\/script>
-    </body></html>
-  `);
-  win.document.close();
-}
+      `).join('');
+
+      const htmlContent = `
+        <html><head><title>Rekap & Manifest Sampel MCU</title></head>
+        <body style="font-family:Arial,sans-serif;font-size:12px;padding:16px;color:#000">
+          <h2 style="margin:0;font-size:16px">REKAP & MANIFEST PENERIMAAN SAMPEL MCU</h2>
+          <p style="margin:4px 0 12px 0">Periode: <b>${periodLabel}</b> | Waktu Cetak: <b>${appState.today} ${nowStr} WIB</b> | Pos: <b>${targetPos === 'ALL' ? 'SEMUA POS' : targetPos}</b></p>
+          <table style="border-collapse:collapse;width:300px;margin-bottom:16px">
+            <thead><tr style="background:#eee"><th style="padding:6px;border:1px solid #333;text-align:left">Jenis Sampel</th><th style="padding:6px;border:1px solid #333">Jumlah Terkolek</th></tr></thead>
+            <tbody>${summaryRows}
+              <tr style="background:#f5f5f5"><td style="padding:6px;border:1px solid #333;font-weight:bold">TOTAL SAMPEL</td><td style="padding:6px;border:1px solid #333;text-align:center;font-weight:bold">${logs.length}</td></tr>
+            </tbody>
+          </table>
+          <table style="border-collapse:collapse;width:100%;margin-bottom:24px">
+            <thead><tr style="background:#eee">
+              <th style="padding:5px;border:1px solid #333">No</th>
+              <th style="padding:5px;border:1px solid #333">Tgl & Jam</th>
+              <th style="padding:5px;border:1px solid #333">No. Peserta</th>
+              <th style="padding:5px;border:1px solid #333;text-align:left">Nama Peserta</th>
+              <th style="padding:5px;border:1px solid #333">Sampel</th>
+              <th style="padding:5px;border:1px solid #333;text-align:left">Petugas / Sumber</th>
+            </tr></thead>
+            <tbody>${detailRows}</tbody>
+          </table>
+          <table style="width:100%;margin-top:30px;text-align:center">
+            <tr>
+              <td>Diserahkan Oleh (Petugas MCU),<br><br><br><br><b>(${currentUser.nama})</b></td>
+              <td>Kurir Pengantar,<br><br><br><br>(______________________)</td>
+              <td>Diterima Oleh (Lab Klinik),<br><br><br><br>(______________________)</td>
+            </tr>
+          </table>
+        </body></html>
+      `;
+
+      let printFrame = document.getElementById('hiddenPrintFrame');
+      if (!printFrame) {
+        printFrame = document.createElement('iframe');
+        printFrame.id = 'hiddenPrintFrame';
+        printFrame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        document.body.appendChild(printFrame);
+      }
+
+      const doc = printFrame.contentWindow.document;
+      doc.open();
+      doc.write(htmlContent);
+      doc.close();
+
+      setTimeout(() => {
+        printFrame.contentWindow.focus();
+        printFrame.contentWindow.print();
+      }, 300);
+    }
   </script>
 </body>
 </html>
