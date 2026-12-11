@@ -1140,15 +1140,16 @@ function renderSudahQC() {
 }
 
 async function revisiNoteQC(idQC, nama, currentNote) {
-  const updated = prompt(`Revisi NOTE_ QC untuk ${nama}:\n(Kosongkan semua teks jika sampel lengkap)`, currentNote);
-  if (updated === null) return; // Batal
-  showAlert('Menyimpan revisi NOTE_ QC...', 'bg-slate-200 text-slate-800');
-  await postGAS({
-    action: 'updateQCNote',
-    idQC: idQC,
-    note: updated
-  });
-}
+      const updated = prompt(`Revisi NOTE_ QC untuk ${nama}:\n(Kosongkan semua teks jika sampel lengkap)`, currentNote);
+      if (updated === null) return;
+      showAlert('Menyimpan revisi NOTE_ QC & menyinkronkan pos sampel...', 'bg-slate-200 text-slate-800');
+      await postGAS({
+        action: 'updateQCNote',
+        idQC: idQC,
+        note: updated,
+        petugas: currentUser ? currentUser.nama : 'ADMIN'
+      });
+    }
 
 function syncQCStatusFromNote() {
   const noteVal = document.getElementById('qcNoteInput').value.trim();
