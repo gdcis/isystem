@@ -1179,6 +1179,7 @@
 
     // PENCARIAN NAMA / NIK / NOMOR / ID REG UNTUK MODE REG MAUPUN MODE QC
     function handleScanInputSearch() {
+      hideAlert();
       const q = document.getElementById('scanInput').value.trim().toLowerCase();
       const dropdown = document.getElementById('regSearchDropdown');
       const detailCard = document.getElementById('regDetailCard');
@@ -1378,6 +1379,7 @@
     }
 
     function selectParticipantForReg(kary) {
+      hideAlert();
       selectedMasterKary = kary;
       document.getElementById('regSearchDropdown').classList.add('hidden');
       document.getElementById('scanInput').value = kary.nik || kary.nomor;
@@ -1620,6 +1622,7 @@
     }
 
     function setScanMode(mode) {
+      hideAlert();
       scanMode = mode;
       const isReg = mode === 'reg';
       selectedMasterKary = null;
@@ -2341,6 +2344,7 @@
     }
 
     function switchTab(tabId) {
+      hideAlert();
       document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
       const target = document.getElementById(`tab-${tabId}`);
       if (target) target.classList.remove('hidden');
@@ -2361,11 +2365,32 @@
       }
     }
 
-    function showAlert(msg, cls) {
+    let alertTimeoutId = null;
+
+    function showAlert(msg, cls, autoHideMs = 6000) {
       const box = document.getElementById('alertBox');
+      if (!box) return;
       box.textContent = msg;
-      box.className = `p-3 rounded-xl text-sm font-semibold shadow-sm ${cls}`;
+      box.className = `p-3 rounded-xl text-sm font-semibold shadow-sm cursor-pointer transition-opacity ${cls}`;
+      box.title = 'Klik untuk menutup pemberitahuan';
+      box.onclick = hideAlert;
       box.classList.remove('hidden');
+
+      if (alertTimeoutId) clearTimeout(alertTimeoutId);
+      if (autoHideMs > 0) {
+        alertTimeoutId = setTimeout(hideAlert, autoHideMs);
+      }
+    }
+
+    function hideAlert() {
+      const box = document.getElementById('alertBox');
+      if (box && !box.classList.contains('hidden')) {
+        box.classList.add('hidden');
+      }
+      if (alertTimeoutId) {
+        clearTimeout(alertTimeoutId);
+        alertTimeoutId = null;
+      }
     }
 
     function setupInterimExportFilters() {
