@@ -525,98 +525,108 @@
   </div>
 </section>
 
-      <!-- TAB: REKAP HARIAN -->
-      <section id="tab-rekap" class="tab-panel hidden space-y-4">
-        <!-- Tambahkan di dalam #tab-rekap tepat di atas kartu Total Sampel Terkolek Hari Ini -->
-<div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-  <div>
-    <h3 class="font-bold text-sm text-amber-950">Pengiriman Sampel Pertengahan Hari (Pos Sampel)</h3>
-    <p class="text-xs text-amber-800">Unduh jumlah sementara sampel yang sudah masuk di pos (berdasarkan LogSampel_ sampai jam sekarang).</p>
-  </div>
-  <div class="flex flex-wrap items-center gap-2">
-  <select id="exportRekapPeriodFilter" class="border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white">
-    <option value="TODAY">Hari Ini Saja</option>
-    <option value="ALL_DAYS">Total Selama MCU (Semua Hari)</option>
-  </select>
-  <select id="exportRekapPosFilter" class="border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white"></select>
-  <button type="button" onclick="exportInterimSamplesCSV('exportRekapPosFilter', 'exportRekapPeriodFilter')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-    Export CSV Pos
-  </button>
-  <button type="button" onclick="printInterimSamplesManifest('exportRekapPosFilter', 'exportRekapPeriodFilter')" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-    Cetak Manifest
-  </button>
-</div>
-</div>
-        <div class="bg-white rounded-2xl shadow-sm p-4">
-          <div class="flex justify-between items-center mb-3">
-            <h2 class="font-bold text-base">Total Sampel Terkolek Hari Ini</h2>
-            <button onclick="exportRekapCSV()" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">Export CSV</button>
-          </div>
-          <div id="sampleSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-        </div>
-        <div class="bg-white rounded-2xl shadow-sm p-4 overflow-x-auto">
-          <table class="w-full text-left text-xs sm:text-sm">
-            <thead id="theadRekap"></thead>
-            <tbody id="tbodyRekap" class="divide-y"></tbody>
-          </table>
-        </div>
-        <!-- PANEL REKONSILIASI AUDIT POS SAMPEL VS QC -->
-<div class="bg-white rounded-2xl shadow-sm p-4 border border-indigo-200 space-y-3">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <!-- TAB: REKAP HARIAN & TOTAL SELAMA MCU -->
+<section id="tab-rekap" class="tab-panel hidden space-y-4">
+  <!-- PANEL PENGIRIMAN POS SAMPEL PERTENGAHAN HARI (KHUSUS HARI INI) -->
+  <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div>
-      <h3 class="font-bold text-sm text-indigo-950">Rekonsiliasi & Audit Sinkronisasi Pos Sampel vs QC</h3>
-      <p class="text-[11px] text-slate-500">Membandingkan input fisik petugas pos dengan asumsi kelengkapan dari QC admin</p>
+      <h3 class="font-bold text-sm text-amber-950">Pengiriman Sampel Pertengahan Hari (Pos Sampel — Hari Ini)</h3>
+      <p class="text-xs text-amber-800">Unduh jumlah sementara sampel yang sudah masuk di pos hari ini sampai jam sekarang.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <select id="auditPeriodFilter" onchange="renderReconciliationAudit()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50">
-        <option value="TODAY">Hari Ini</option>
-        <option value="ALL_DAYS">Semua Hari (Total MCU)</option>
-      </select>
-      <button type="button" onclick="exportAuditDiscrepancyCSV()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
-        Export CSV Selisih Audit
+      <select id="exportRekapPosFilter" class="border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white"></select>
+      <button type="button" onclick="exportInterimSamplesCSV('exportRekapPosFilter')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+        Export CSV Pos
+      </button>
+      <button type="button" onclick="printInterimSamplesManifest('exportRekapPosFilter')" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+        Cetak Manifest
       </button>
     </div>
   </div>
 
-  <!-- Tabel Matriks Perbandingan Per Pos -->
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-xs border-collapse">
-      <thead>
-        <tr class="bg-indigo-50 text-indigo-950">
-          <th class="p-2 border">Pos Sampel</th>
-          <th class="p-2 border text-center">Total Terkolek</th>
-          <th class="p-2 border text-center text-emerald-700">Scan Fisik Pos</th>
-          <th class="p-2 border text-center text-amber-700">Auto-QC (Belum Scan Pos)</th>
-          <th class="p-2 border text-center text-rose-700">Sudah Pos, Belum QC</th>
-        </tr>
-      </thead>
-      <tbody id="tbodyAuditMatrix" class="divide-y"></tbody>
+  <!-- KARTU TOTAL SAMPEL TERKOLEK (REKAP QC: HARI INI VS TOTAL SELAMA MCU) -->
+  <div class="bg-white rounded-2xl shadow-sm p-4 space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="font-bold text-base text-slate-900" id="rekapTitleLabel">Total Sampel Terkolek Hari Ini (Rekap QC)</h2>
+        <p class="text-xs text-slate-500" id="rekapSubtitleLabel">Menampilkan 0 peserta selesai QC</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="rekapPeriodFilter" onchange="renderRekapHarian()" class="border border-blue-300 rounded-lg px-3 py-1.5 text-xs font-bold bg-blue-50 text-blue-900">
+          <option value="TODAY">Hari Ini Saja</option>
+          <option value="ALL_DAYS">Total Selama MCU (Semua Hari)</option>
+        </select>
+        <button type="button" onclick="exportRekapCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+          Export CSV Rekap
+        </button>
+      </div>
+    </div>
+    <div id="sampleSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+  </div>
+
+  <!-- TABEL RINCIAN REKAP QC -->
+  <div class="bg-white rounded-2xl shadow-sm p-4 overflow-x-auto">
+    <table class="w-full text-left text-xs sm:text-sm">
+      <thead id="theadRekap"></thead>
+      <tbody id="tbodyRekap" class="divide-y"></tbody>
     </table>
   </div>
 
-  <!-- Daftar Nama Peserta yang Perlu Dicek Fisik (Auto-QC atau Belum QC) -->
-  <div class="space-y-1.5 pt-1">
-    <div class="flex items-center justify-between">
-      <span class="text-xs font-bold text-slate-700">Daftar Peserta Selisih (Wajib Cocokkan Fisik Tabung / Alat):</span>
-      <span id="badgeAuditSelisihCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">0 Item</span>
+  <!-- PANEL REKONSILIASI AUDIT POS SAMPEL VS QC -->
+  <div class="bg-white rounded-2xl shadow-sm p-4 border border-indigo-200 space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h3 class="font-bold text-sm text-indigo-950">Rekonsiliasi & Audit Sinkronisasi Pos Sampel vs QC</h3>
+        <p class="text-[11px] text-slate-500">Membandingkan input fisik petugas pos dengan asumsi kelengkapan dari QC admin</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="auditPeriodFilter" onchange="renderReconciliationAudit()" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-slate-50">
+          <option value="TODAY">Hari Ini</option>
+          <option value="ALL_DAYS">Semua Hari (Total MCU)</option>
+        </select>
+        <button type="button" onclick="exportAuditDiscrepancyCSV()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+          Export CSV Selisih Audit
+        </button>
+      </div>
     </div>
-    <div class="overflow-x-auto max-h-60">
+
+    <div class="overflow-x-auto">
       <table class="w-full text-left text-xs border-collapse">
         <thead>
-          <tr class="bg-slate-100 text-slate-600">
-            <th class="p-2">No / NIK</th>
-            <th class="p-2">Nama Peserta</th>
-            <th class="p-2">Pos Sampel</th>
-            <th class="p-2">Status Ketidaksinkronan</th>
-            <th class="p-2">Keterangan Sumber</th>
+          <tr class="bg-indigo-50 text-indigo-950">
+            <th class="p-2 border">Pos Sampel</th>
+            <th class="p-2 border text-center">Total Terkolek</th>
+            <th class="p-2 border text-center text-emerald-700">Scan Fisik Pos</th>
+            <th class="p-2 border text-center text-amber-700">Auto-QC (Belum Scan Pos)</th>
+            <th class="p-2 border text-center text-rose-700">Sudah Pos, Belum QC</th>
           </tr>
         </thead>
-        <tbody id="tbodyAuditSelisihList" class="divide-y"></tbody>
+        <tbody id="tbodyAuditMatrix" class="divide-y"></tbody>
       </table>
     </div>
+
+    <div class="space-y-1.5 pt-1">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-700">Daftar Peserta Selisih (Wajib Cocokkan Fisik Tabung / Alat):</span>
+        <span id="badgeAuditSelisihCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">0 Item</span>
+      </div>
+      <div class="overflow-x-auto max-h-60">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-600">
+              <th class="p-2">No / NIK</th>
+              <th class="p-2">Nama Peserta</th>
+              <th class="p-2">Pos Sampel</th>
+              <th class="p-2">Status Ketidaksinkronan</th>
+              <th class="p-2">Keterangan Sumber</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyAuditSelisihList" class="divide-y"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
-</div>
-      </section>
+</section>
 
       <!-- TAB: ADMIN CONFIG -->
       <section id="tab-config" class="tab-panel hidden space-y-4 max-w-3xl mx-auto">
@@ -2035,18 +2045,93 @@ function toggleCameraPos() {
       `).join('');
     }
 
-    function renderRekapHarian() {
+    // Helper: Hitung baris rekap QC dan total sampel terkolek sesuai periode ('TODAY' atau 'ALL_DAYS')
+    function getRekapQCByPeriod() {
       const cols = appState.config.sampleColumns || [];
-      const totals = appState.stats.totalSampelHariIni || {};
+      const paketMap = appState.config.paketMap || {};
+      const period = document.getElementById('rekapPeriodFilter')?.value || 'TODAY';
+
+      const totals = {};
+      cols.forEach(c => totals[c] = 0);
+
+      const sourceQC = (appState.qcList || []).filter(q =>
+        period === 'ALL_DAYS' ? true : (q.tglQC === appState.today)
+      );
+
+      const rows = sourceQC.map(q => {
+        const rawPaket = String(q.paket || 'A').trim().toUpperCase().replace(/^PAKET\s+/i, '');
+        const pkgRules = paketMap[rawPaket] || paketMap[String(q.paket || '').trim().toUpperCase()] || {};
+        const noteStr = String(q.note || '');
+        const samples = {};
+
+        cols.forEach(col => {
+          const isReq = Number(pkgRules[col] || 0) === 1;
+          const regexMinus = new RegExp('(^|\\s|,)-' + col.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\b|\\s|,|$)', 'i');
+          const isMissing = regexMinus.test(noteStr);
+          const val = (isReq && !isMissing) ? 1 : 0;
+          samples[col] = val;
+          totals[col] += val;
+        });
+
+        return {
+          id_QC: q.id_QC,
+          id_scanreg: q.id_scanreg,
+          nomor: q.nomor,
+          nik: q.nik,
+          nama: q.nama,
+          paket: q.paket,
+          lokasi: q.lokasi,
+          tglQC: q.tglQC,
+          jamQC: q.jamQC,
+          samples,
+          note: q.note || ''
+        };
+      });
+
+      return { period, cols, totals, rows };
+    }
+
+    function renderRekapHarian() {
+      if (!appState) return;
+      const { period, cols, totals, rows } = getRekapQCByPeriod();
+
+      const titleEl = document.getElementById('rekapTitleLabel');
+      const subEl = document.getElementById('rekapSubtitleLabel');
+      if (titleEl) {
+        titleEl.textContent = period === 'ALL_DAYS'
+          ? 'Total Sampel Terkolek Selama MCU — Semua Hari (Rekap QC)'
+          : `Total Sampel Terkolek Hari Ini — ${appState.today} (Rekap QC)`;
+      }
+      if (subEl) {
+        subEl.textContent = `Menampilkan ${rows.length} peserta selesai QC`;
+      }
+
       document.getElementById('sampleSummaryCards').innerHTML = cols.map(c => `
-        <div class="border rounded-xl p-3 bg-slate-50"><span class="text-xs text-slate-500 font-semibold block">${c}</span><span class="text-2xl font-extrabold text-blue-700">${totals[c] ?? 0}</span></div>
+        <div class="border rounded-xl p-3 bg-slate-50">
+          <span class="text-xs text-slate-500 font-semibold block">${c}</span>
+          <span class="text-2xl font-extrabold text-blue-700">${totals[c] ?? 0}</span>
+        </div>
       `).join('');
-      document.getElementById('theadRekap').innerHTML = `<tr class="bg-slate-100 text-xs uppercase"><th class="p-2">Jam</th><th class="p-2">Nama</th><th class="p-2">Paket</th>${cols.map(c => `<th class="p-2 text-center">${c}</th>`).join('')}<th class="p-2">NOTE_</th></tr>`;
-      document.getElementById('tbodyRekap').innerHTML = (appState.rekapHarian || []).map(r => `
-        <tr><td class="p-2 font-mono text-xs">${r.jamQC}</td><td class="p-2 font-semibold">${r.nama}</td><td class="p-2 text-center font-bold">${r.paket}</td>
-        ${cols.map(c => `<td class="p-2 text-center font-bold ${(r.samples[c] ?? 0) === 0 ? 'text-rose-500 bg-rose-50' : 'text-emerald-700'}">${r.samples[c] ?? 0}</td>`).join('')}
-        <td class="p-2 text-xs font-semibold text-rose-700">${r.note || '-'}</td></tr>
-      `).join('');
+
+      document.getElementById('theadRekap').innerHTML = `
+        <tr class="bg-slate-100 text-xs uppercase">
+          <th class="p-2">${period === 'ALL_DAYS' ? 'Tgl & Jam' : 'Jam'}</th>
+          <th class="p-2">Nama</th>
+          <th class="p-2">Paket</th>
+          ${cols.map(c => `<th class="p-2 text-center">${c}</th>`).join('')}
+          <th class="p-2">NOTE_</th>
+        </tr>
+      `;
+
+      document.getElementById('tbodyRekap').innerHTML = rows.map(r => `
+        <tr>
+          <td class="p-2 font-mono text-xs">${period === 'ALL_DAYS' ? `${r.tglQC} ${r.jamQC}` : r.jamQC}</td>
+          <td class="p-2 font-semibold">${r.nama}</td>
+          <td class="p-2 text-center font-bold">${r.paket}</td>
+          ${cols.map(c => `<td class="p-2 text-center font-bold ${(r.samples[c] ?? 0) === 0 ? 'text-rose-500 bg-rose-50' : 'text-emerald-700'}">${r.samples[c] ?? 0}</td>`).join('')}
+          <td class="p-2 text-xs font-semibold text-rose-700">${r.note || '-'}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="${cols.length + 4}" class="p-4 text-center text-slate-400">Belum ada data QC pada periode ini.</td></tr>`;
     }
 
     function renderConfigTable() {
@@ -2153,17 +2238,43 @@ function toggleCameraPos() {
     }
 
     function exportRekapCSV() {
-      if (!appState || !appState.rekapHarian.length) return;
-      const cols = appState.config.sampleColumns;
-      const header = ['id_QC', 'id_scanreg', 'Nomor', 'NIK', 'Nama', 'Paket', 'Lokasi', 'JamQC', ...cols, 'NOTE'];
-      const lines = [header.join(',')];
-      appState.rekapHarian.forEach(r => {
-        lines.push([r.id_QC, r.id_scanreg, r.nomor, `"${r.nik}"`, `"${r.nama}"`, r.paket, `"${r.lokasi}"`, r.jamQC, ...cols.map(c => r.samples[c] ?? 0), `"${r.note}"`].join(','));
+      if (!appState) return;
+      const { period, cols, totals, rows } = getRekapQCByPeriod();
+      if (!rows.length) {
+        showAlert('Belum ada data QC pada periode yang dipilih untuk diekspor.', 'bg-amber-100 text-amber-900');
+        return;
+      }
+
+      const periodLabel = period === 'ALL_DAYS' ? 'TOTAL_SELAMA_MCU_SEMUA_HARI' : appState.today;
+      const lines = [
+        `REKAP SAMPEL TERKOLEK (QC)`,
+        `Periode,${period === 'ALL_DAYS' ? 'Total Selama MCU (Semua Hari)' : 'Hari Ini (' + appState.today + ')'}`,
+        `Total Peserta QC,${rows.length}`,
+        ``,
+        `RINGKASAN PER JENIS SAMPEL`,
+        `Jenis Sampel,Total Terkolek`,
+        ...cols.map(c => `${c},${totals[c] ?? 0}`),
+        ``,
+        ['id_QC', 'id_scanreg', 'Nomor', 'NIK', 'Nama', 'Paket', 'Lokasi', 'TglQC', 'JamQC', ...cols, 'NOTE'].join(',')
+      ];
+
+      rows.forEach(r => {
+        lines.push([
+          r.id_QC, r.id_scanreg, r.nomor, `"${r.nik}"`, `"${r.nama}"`, r.paket,
+          `"${r.lokasi}"`, r.tglQC, r.jamQC, ...cols.map(c => r.samples[c] ?? 0), `"${r.note}"`
+        ].join(','));
       });
+
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-      a.download = `RekapHarian_QC_${appState.today}.csv`;
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `RekapSampel_QC_${periodLabel}.csv`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
 
     function switchTab(tabId) {
