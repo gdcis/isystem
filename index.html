@@ -2327,6 +2327,15 @@ function toggleCameraPos() {
         return;
       }
 
+      // Mencegah Excel mengubah teks yang diawali "-", "+", "=", "@" menjadi rumus (#NAME?)
+      const safeCsvText = (val) => {
+        let s = String(val || '').trim().replace(/"/g, '""');
+        if (/^[=+\-@]/.test(s)) {
+          s = ' ' + s; // Tambah 1 spasi di awal agar Excel membacanya sebagai teks, bukan rumus
+        }
+        return `"${s}"`;
+      };
+
       // Buat peta id_scanreg -> keterangan dari ScanREG_
       const regKetMap = {};
       (appState.regList || []).forEach(reg => {
@@ -2349,21 +2358,20 @@ function toggleCameraPos() {
       ];
 
       rows.forEach(r => {
-        const ketMCU = (regKetMap[String(r.id_scanreg).trim()] || '').replace(/"/g, '""');
-        const noteClean = String(r.note || '').replace(/"/g, '""');
+        const ketMCU = regKetMap[String(r.id_scanreg).trim()] || '';
         lines.push([
           r.id_QC,
           r.id_scanreg,
           r.nomor,
-          `"${r.nik || ''}"`,
-          `"${r.nama || ''}"`,
+          safeCsvText(r.nik),
+          safeCsvText(r.nama),
           r.paket,
-          `"${r.lokasi || ''}"`,
+          safeCsvText(r.lokasi),
           r.tglQC,
           r.jamQC,
           ...cols.map(c => r.samples[c] ?? 0),
-          `"${noteClean}"`,
-          `"${ketMCU}"`
+          safeCsvText(r.note),
+          safeCsvText(ketMCU)
         ].join(','));
       });
 
