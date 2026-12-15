@@ -2373,60 +2373,68 @@ function renderInterimSampleSummary() {
       }).join('');
     }
 
-function exportInterimSamplesCSV(filterElementId = 'exportPosFilter') {
-  if (!appState) return;
-  const { targetPos, logs } = getFilteredInterimLogs(filterElementId);
-  if (logs.length === 0) {
-    showAlert(`Belum ada sampel TERKOLEK untuk ${targetPos === 'ALL' ? 'semua pos' : 'Pos ' + targetPos} hari ini.`, 'bg-amber-100 text-amber-800');
-    return;
-  }
+function exportInterimSamplesCSV(filterElementId = 'exportPosFilter', periodElementId = 'exportPeriodFilter') {
+      if (!appState) return;
+      const { targetPos, period, logs } = getFilteredInterimLogs(filterElementId, periodElementId);
+      if (logs.length === 0) {
+        const msg = `Belum ada data sampel TERKOLEK untuk filter tersebut.`;
+        showAlert(msg, 'bg-amber-100 text-amber-900');
+        return;
+      }
 
-  const now = new Date();
-  const jamCutOff = now.toTimeString().slice(0, 5).replace(':', '-');
-  const colsToCount = targetPos === 'ALL' ? (appState.config.sampleColumns || []) : [targetPos];
+      const now = new Date();
+      const jamCutOff = now.toTimeString().slice(0, 5).replace(':', '-');
+      const colsToCount = targetPos === 'ALL' ? (appState.config.sampleColumns || []) : [targetPos];
+      const periodLabel = period === 'ALL_DAYS' ? 'TOTAL SELAMA MCU (SEMUA HARI)' : `HARI INI (${appState.today})`;
 
-  // Bagian 1: Ringkasan Jumlah per Jenis Sampel
-  const lines = [
-    `REKAP PENERIMAAN SEMENTARA SAMPEL MCU`,
-    `Tanggal,${appState.today}`,
-    `Waktu Export,${now.toTimeString().slice(0, 8)}`,
-    `Filter Pos,${targetPos === 'ALL' ? 'SEMUA POS' : targetPos}`,
-    `Diekspor Oleh,"${currentUser.nama} (${currentUser.role})"`,
-    ``,
-    `RINGKASAN JUMLAH SAMPEL TERKOLEK`,
-    `Jenis Sampel,Jumlah`
-  ];
+      const lines = [
+        `REKAP PENERIMAAN SEMENTARA SAMPEL MCU`,
+        `Periode,${periodLabel}`,
+        `Waktu Export,${appState.today} ${now.toTimeString().slice(0, 8)}`,
+        `Filter Pos,${targetPos === 'ALL' ? 'SEMUA POS' : targetPos}`,
+        `Diekspor Oleh,"${currentUser.nama} (${currentUser.role})"`,
+        ``,
+        `RINGKASAN JUMLAH SAMPEL TERKOLEK`,
+        `Jenis Sampel,Jumlah`
+      ];
 
-  colsToCount.forEach(c => {
-    const jml = logs.filter(l => l.jenis === c).length;
-    lines.push(`${c},${jml}`);
-  });
-  lines.push(`TOTAL SEMUA ITEM,${logs.length}`);
-  lines.push(``);
+      colsToCount.forEach(c => {
+        const jml = logs.filter(l => String(l.jenis || '').toUpperCase() === c.toUpperCase()).length;
+        lines.push(`${c},${jml}`);
+      });
+      lines.push(`TOTAL SEMUA ITEM,${logs.length}`);
+      lines.push(``);
+      lines.push(`DAFTAR RINCIAN PESERTA`);
+      lines.push(`No_Urut_Log,Tanggal_Kolek,Jam_Ambil,ID_ScanREG,Nomor_Peserta,NIK,Nama_Peserta,Jenis_Sampel,Status,Petugas_Pos`);
 
-  // Bagian 2: Rincian Peserta
-  lines.push(`DAFTAR RINCIAN PESERTA`);
-  lines.push(`No_Urut_Log,Jam_Ambil,ID_ScanREG,Nomor_Peserta,NIK,Nama_Peserta,Jenis_Sampel,Status,Petugas_Pos`);
-  logs.forEach((l, idx) => {
-    lines.push([
-      idx + 1,
-      l.jam,
-      l.id_scanreg,
-      l.nomor,
-      `"${l.nik || ''}"`,
-      `"${l.nama}"`,
-      l.jenis,
-      l.status,
-      `"${l.petugas}"`
-    ].join(','));
-  });
+      logs.forEach((l, idx) => {
+        lines.push([
+          idx + 1,
+          l.tanggal || appState.today,
+          l.jam || '',
+          l.id_scanreg || '',
+          l.nomor || '',
+          `"${l.nik || ''}"`,
+          `"${l.nama || ''}"`,
+          l.jenis || '',
+          l.status || '',
+          `"${l.petugas || ''}"`
+        ].join(','));
+      });
 
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `RekapSementara_Sampel_${targetPos}_${appState.today}_${jamCutOff}.csv`;
-  a.click();
-}
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `RekapSampel_${period}_${targetPos}_${appState.today}_${jamCutOff}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showAlert(`Berhasil mengunduh CSV (${logs.length} sampel ${targetPos}).`, 'bg-emerald-100 text-emerald-800');
+    }
 
 function printInterimSamplesManifest(filterElementId = 'exportPosFilter', periodElementId = 'exportPeriodFilter') {
       if (!appState) return;
