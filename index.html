@@ -1280,18 +1280,31 @@ function handleScanInputSearch() {
     return;
   }
 
-  dropdown.innerHTML = matches.map(m => `
-    <button type="button" onclick='selectParticipantByNikOrNo("${m.nik}", "${m.nomor}")'
-      class="w-full text-left p-2.5 hover:bg-blue-50 flex items-center justify-between gap-2">
-      <div>
-        <div class="font-bold text-xs text-slate-900">${m.nama}</div>
-        <div class="text-[11px] text-slate-500 font-mono">No.${m.nomor} | NIK: ${m.nik || '-'} | TTL: ${formatDisplayDateDMMMYYYY(m.tglLahir) || '-'}</div>
-      </div>
-      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${m.sudahPernahReg ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
-        ${m.sudahPernahReg ? 'Sudah REG' : 'Belum MCU'}
-      </span>
-    </button>
-  `).join('');
+  dropdown.innerHTML = matches.map(m => {
+    // Cek apakah peserta ini sudah melakukan ScanREG pada hari ini (appState.today)
+    const alreadyRegToday = (appState.regList || []).find(r =>
+      r.tglMCU === appState.today && (
+        (m.nomor && String(r.nomor).trim().toUpperCase() === String(m.nomor).trim().toUpperCase()) ||
+        (m.nik && String(r.nik).trim().toUpperCase() === String(m.nik).trim().toUpperCase())
+      )
+    );
+
+    return `
+      <button type="button" onclick='selectParticipantByNikOrNo("${m.nik}", "${m.nomor}")'
+        class="w-full text-left p-2.5 flex items-center justify-between gap-2 ${alreadyRegToday ? 'bg-rose-50 hover:bg-rose-100' : 'hover:bg-blue-50'}">
+        <div>
+          <div class="font-bold text-xs text-slate-900">
+            ${m.nama}
+            ${alreadyRegToday ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px]">SUDAH REG (${alreadyRegToday.jamReg || '-'})</span>` : ''}
+          </div>
+          <div class="text-[11px] text-slate-500 font-mono">No.${m.nomor} | NIK: ${m.nik || '-'} | TTL: ${formatDisplayDateDMMMYYYY(m.tglLahir) || '-'}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${alreadyRegToday ? 'bg-rose-200 text-rose-900' : (m.sudahPernahReg ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}">
+          ${alreadyRegToday ? 'Sudah REG Hari Ini' : (m.sudahPernahReg ? 'Pernah REG' : 'Belum MCU')}
+        </span>
+      </button>
+    `;
+  }).join('');
 }
 
 function selectQCByIdReg(idScanreg) {
@@ -1454,6 +1467,27 @@ function selectParticipantForReg(kary) {
     badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800';
     statusSel.value = 'Baru';
   }
+  const existingToday = (appState.regList || []).find(r =>
+        r.tglMCU === appState.today && (
+          (kary.nomor && String(r.nomor).trim().toUpperCase() === String(kary.nomor).trim().toUpperCase()) ||
+          (kary.nik && String(r.nik).trim().toUpperCase() === String(kary.nik).trim().toUpperCase())
+        )
+      );
+
+      const submitBtn = document.querySelector('#scanForm button[type="submit"]');
+      if (existingToday) {
+        showAlert(
+          `PERHATIAN: ${kary.nama} sudah melakukan ScanREG hari ini pukul ${existingToday.jamReg || '-'} (ID: ${existingToday.id_scanreg}). Tidak dapat input ganda.`,
+          'bg-rose-100 text-rose-900 border border-rose-300'
+        );
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+      } else if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
 }
 
     function appendRegKet(text) {
@@ -1527,6 +1561,41 @@ async function submitScanForm(e) {
   e.preventDefault();
   const kode = document.getElementById('scanInput').value.trim();
   if (!kode) return;
+
+  // === PENGAMAN ANTI-DOUBLE SAAT SCANNER BARCODE LANGSUNG ENTER ===
+  if (scanMode === 'reg') {
+    const kodeUpper = kode.toUpperCase();
+    const dupToday = (appState.regList || []).find(r =>
+      r.tglMCU === appState.today && (
+        String(r.nomor || '').trim().toUpperCase() === kodeUpper ||
+        String(r.nik || '').trim().toUpperCase() === kodeUpper ||
+        (selectedMasterKary && (
+          (selectedMasterKary.nomor && String(r.nomor || '').trim().toUpperCase() === String(selectedMasterKary.nomor).trim().toUpperCase()) ||
+          (selectedMasterKary.nik && String(r.nik || '').trim().toUpperCase() === String(selectedMasterKary.nik).trim().toUpperCase())
+        ))
+      )
+    );
+
+    if (dupToday) {
+      showAlert(
+        `DITOLAK: ${dupToday.nama} sudah ScanREG hari ini pukul ${dupToday.jamReg || '-'} (ID: ${dupToday.id_scanreg}).`,
+        'bg-rose-100 text-rose-900 border border-rose-300'
+      );
+      document.getElementById('scanInput').value = '';
+      document.getElementById('regDetailCard').classList.add('hidden');
+      document.getElementById('regSearchDropdown').classList.add('hidden');
+      selectedMasterKary = null;
+      document.getElementById('scanInput').focus();
+      return;
+    }
+  }
+
+  const submitBtn = document.querySelector('#scanForm button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+  }
+
   showAlert('Memproses data...', 'bg-slate-200 text-slate-800');
 
   // Ambil nilai isian dari kolom kosong jika diisi oleh petugas
@@ -1560,22 +1629,29 @@ async function submitScanForm(e) {
         petugas: currentUser.nama
       };
 
-  const res = await postGAS(payload);
-  if (res.status === 'not_found' && scanMode === 'reg') {
-    openNewParticipantModalPrefilled();
-    return;
+  try {
+    const res = await postGAS(payload);
+    if (res.status === 'not_found' && scanMode === 'reg') {
+      openNewParticipantModalPrefilled();
+      return;
+    }
+    if (res.status === 'success') {
+      document.getElementById('scanInput').value = '';
+      document.getElementById('regDetailCard').classList.add('hidden');
+      document.getElementById('regSearchDropdown').classList.add('hidden');
+      document.getElementById('regKeteranganMCU').value = '';
+      document.getElementById('qcNoteInput').value = '';
+      document.getElementById('qcSamplePreviewBox').classList.add('hidden');
+      selectedMasterKary = null;
+      selectedQCReg = null;
+    }
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+    document.getElementById('scanInput').focus();
   }
-  if (res.status === 'success') {
-    document.getElementById('scanInput').value = '';
-    document.getElementById('regDetailCard').classList.add('hidden');
-    document.getElementById('regSearchDropdown').classList.add('hidden');
-    document.getElementById('regKeteranganMCU').value = '';
-    document.getElementById('qcNoteInput').value = '';
-    document.getElementById('qcSamplePreviewBox').classList.add('hidden');
-    selectedMasterKary = null;
-    selectedQCReg = null;
-  }
-  document.getElementById('scanInput').focus();
 }
     
     function setScanMode(mode) {
@@ -1603,6 +1679,12 @@ async function submitScanForm(e) {
   const btn = document.getElementById('btnSubmitScan');
   btn.textContent = isReg ? 'Simpan ScanREG' : 'Simpan Scan QC Kembali';
   btn.className = isReg ? 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow' : 'w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow';
+
+  const submitBtn = document.querySelector('#scanForm button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
 }
 
     async function postGAS(payload) {
