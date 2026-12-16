@@ -224,16 +224,38 @@
       <!-- TAB: PEMERIKSAAN FISIK DOKTER -->
       <section id="tab-pemfis" class="tab-panel hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm p-5 max-w-2xl mx-auto space-y-3">
-          <h2 class="font-bold text-base text-slate-800">Input Pemeriksaan Fisik Dokter</h2>
-          <form onsubmit="submitPemfisForm(event)" class="space-y-3">
-            <div class="flex gap-2">
-              <input type="text" id="pfKode" required placeholder="Scan ID Reg / NIK / Nomor Peserta..."
-                class="flex-1 border-2 border-teal-500 rounded-xl px-3 py-2.5 text-sm font-mono">
-              <button type="button" onclick="lookupPeserta('pfKode', 'pfNamaPreview')" class="bg-teal-600 text-white px-4 rounded-xl text-xs font-bold">
-                Cek Peserta
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-base text-slate-800">Input Pemeriksaan Fisik Dokter</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[11px] font-bold">
+              Hanya Peserta Sudah ScanREG_
+            </span>
+          </div>
+
+          <!-- Kamera Scanner (Sama seperti tab Scan) -->
+          <div class="mb-2">
+            <div id="readerPemfis" class="w-full rounded-xl overflow-hidden border bg-black"></div>
+            <div class="flex justify-end mt-1.5">
+              <button type="button" onclick="toggleCameraPemfis()" class="text-xs text-teal-700 font-semibold hover:underline">
+                Aktifkan / Matikan Kamera
               </button>
             </div>
-            <div id="pfNamaPreview" class="text-xs font-bold text-teal-800 bg-teal-50 px-3 py-2 rounded-lg hidden"></div>
+          </div>
+
+          <form onsubmit="submitPemfisForm(event)" class="space-y-3">
+            <div class="relative">
+              <label class="block text-xs font-bold text-slate-600 mb-1">
+                Cari Nama / NIK / Nomor / ID Reg atau Scan Barcode (Peserta Sudah ScanREG)
+              </label>
+              <input type="text" id="pfKode" oninput="handlePemfisInputSearch()" required
+                placeholder="Ketik Nama atau Scan ID Reg / NIK / Nomor..." autocomplete="off"
+                class="w-full border-2 border-teal-500 focus:border-teal-700 rounded-xl px-4 py-3 text-base font-mono focus:outline-none">
+
+              <!-- Dropdown Hasil Pencarian (Khusus dari ScanREG_) -->
+              <div id="pfSearchDropdown" class="hidden mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y z-20"></div>
+            </div>
+
+            <!-- Kartu Ringkasan Peserta Terpilih -->
+            <div id="pfSelectedCard" class="hidden bg-teal-50/80 border border-teal-200 rounded-xl p-3 text-xs space-y-1"></div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-sm">
               <div><label class="text-[11px] font-semibold text-slate-500">Tekanan Darah (mmHg)</label><input type="text" id="pfTD" placeholder="120/80" class="w-full border rounded-lg px-2.5 py-2"></div>
@@ -259,7 +281,7 @@
               </div>
             </div>
 
-            <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl shadow">
+            <button type="submit" id="btnSubmitPemfis" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl shadow">
               Simpan Hasil Pemeriksaan Fisik
             </button>
           </form>
@@ -1688,23 +1710,183 @@
       }
     }
 
+    let selectedPemfisReg = null;
+    let html5QrPemfis = null;
+    let cameraPemfisActive = false;
+
+    function toggleCameraPemfis() {
+      if (cameraPemfisActive && html5QrPemfis) {
+        html5QrPemfis.stop().then(() => { cameraPemfisActive = false; });
+      } else {
+        html5QrPemfis = new Html5Qrcode("readerPemfis");
+        html5QrPemfis.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } }, (txt) => {
+          document.getElementById('pfKode').value = txt;
+          handlePemfisInputSearch();
+        }).then(() => { cameraPemfisActive = true; }).catch(() => alert('Kamera tidak tersedia.'));
+      }
+    }
+
+    function handlePemfisInputSearch() {
+      hideAlert();
+      const q = document.getElementById('pfKode').value.trim().toLowerCase();
+      const dropdown = document.getElementById('pfSearchDropdown');
+      const card = document.getElementById('pfSelectedCard');
+      selectedPemfisReg = null;
+
+      if (!q || !appState) {
+        dropdown.classList.add('hidden');
+        card.classList.add('hidden');
+        return;
+      }
+
+      // Sumber data HANYA dari regList (peserta yang sudah ScanREG_)
+      const regList = appState.regList || [];
+
+      // 1. Kecocokan persis saat scan barcode (ID Reg / NIK / Nomor)
+      const exactReg = regList.find(r =>
+        String(r.id_scanreg).toLowerCase() === q ||
+        String(r.nik).toLowerCase() === q ||
+        String(r.nomor).toLowerCase() === q
+      );
+      if (exactReg) {
+        selectParticipantForPemfis(exactReg);
+        return;
+      }
+
+      // 2. Pencarian parsial hanya di daftar peserta yang sudah ScanREG_
+      const matches = regList.filter(r =>
+        String(r.nama).toLowerCase().includes(q) ||
+        String(r.nik).toLowerCase().includes(q) ||
+        String(r.nomor).toLowerCase().includes(q) ||
+        String(r.id_scanreg).toLowerCase().includes(q)
+      ).slice(0, 15);
+
+      dropdown.classList.remove('hidden');
+      if (matches.length === 0) {
+        card.classList.add('hidden');
+
+        // Cek apakah nama/NIK ada di master DataKary namun belum ScanREG_
+        const inMasterBelumReg = (appState.masterList || []).find(m =>
+          String(m.nama).toLowerCase().includes(q) ||
+          String(m.nik).toLowerCase() === q ||
+          String(m.nomor).toLowerCase() === q
+        );
+
+        dropdown.innerHTML = inMasterBelumReg
+          ? `<div class="p-3 text-center text-xs font-semibold text-amber-900 bg-amber-50">
+               Peserta <b>${inMasterBelumReg.nama}</b> (No.${inMasterBelumReg.nomor}) terdaftar di DataKary tetapi <b>BELUM melakukan ScanREG_</b>. Arahkan ke meja registrasi terlebih dahulu.
+             </div>`
+          : `<div class="p-3 text-center text-xs font-semibold text-rose-700 bg-rose-50">
+               Peserta "${document.getElementById('pfKode').value}" belum ditemukan di daftar ScanREG_.
+             </div>`;
+        return;
+      }
+
+      dropdown.innerHTML = matches.map(r => {
+        const sudahPemfis = (appState.recentPemfis || []).some(p =>
+          String(p.nomor).trim().toUpperCase() === String(r.nomor).trim().toUpperCase()
+        );
+        return `
+          <button type="button" onclick='selectPemfisByIdReg("${r.id_scanreg}")'
+            class="w-full text-left p-2.5 hover:bg-teal-50 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-xs text-slate-900">${r.nama}</div>
+              <div class="text-[11px] text-slate-500 font-mono">Reg: ${r.id_scanreg} | No.${r.nomor} | NIK: ${r.nik || '-'}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${sudahPemfis ? 'bg-emerald-100 text-emerald-800' : 'bg-teal-100 text-teal-800'}">
+              ${sudahPemfis ? '✓ Sudah Pemfis' : 'Belum Pemfis'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectPemfisByIdReg(idScanreg) {
+      const found = (appState.regList || []).find(r => String(r.id_scanreg) === String(idScanreg));
+      if (found) selectParticipantForPemfis(found);
+    }
+
+    function selectParticipantForPemfis(reg) {
+      selectedPemfisReg = reg;
+      document.getElementById('pfSearchDropdown').classList.add('hidden');
+      document.getElementById('pfKode').value = reg.id_scanreg;
+
+      const sudahPemfis = (appState.recentPemfis || []).some(p =>
+        String(p.nomor).trim().toUpperCase() === String(reg.nomor).trim().toUpperCase()
+      );
+
+      const card = document.getElementById('pfSelectedCard');
+      card.classList.remove('hidden');
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <strong class="text-slate-900 text-sm">${reg.nama}</strong>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${sudahPemfis ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'}">
+            ${sudahPemfis ? 'Sudah Ada Data Pemfis' : reg.statusMCU} • Paket ${reg.paket}
+          </span>
+        </div>
+        <div class="text-slate-600 font-mono text-[11px]">
+          ID Reg: ${reg.id_scanreg} | No.${reg.nomor} | NIK: ${reg.nik || '-'} | TTL: ${formatDisplayDateDMMMYYYY(reg.tglLahir) || '-'} (${reg.jk || '-'})
+        </div>
+        <div class="text-slate-500 text-[11px]">
+          Dept / Lokasi: ${reg.departement || '-'} / ${reg.lokasi || '-'}
+        </div>
+        ${reg.keterangan ? `<div class="text-amber-800 font-semibold text-[11px]">Ket. REG: ${reg.keterangan}</div>` : ''}
+      `;
+    }
+
     async function submitPemfisForm(e) {
       e.preventDefault();
+      const rawKode = document.getElementById('pfKode').value.trim();
+      if (!rawKode) return;
+
+      // Validasi di sisi klien: pastikan kode/nama memang ada di daftar ScanREG_
+      const kodeUpper = (selectedPemfisReg ? selectedPemfisReg.id_scanreg : rawKode).toUpperCase();
+      const validReg = (appState.regList || []).find(r =>
+        String(r.id_scanreg).trim().toUpperCase() === kodeUpper ||
+        String(r.nomor).trim().toUpperCase() === kodeUpper ||
+        String(r.nik).trim().toUpperCase() === kodeUpper
+      );
+
+      if (!validReg) {
+        showAlert(`Peserta "${rawKode}" belum melakukan ScanREG_! Pilih peserta dari hasil pencarian.`, 'bg-rose-100 text-rose-900 border border-rose-300');
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitPemfis');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+      }
+
       showAlert('Menyimpan pemeriksaan fisik...', 'bg-slate-200 text-slate-800');
-      const res = await postGAS({
-        action: 'savePemfis',
-        kode: document.getElementById('pfKode').value,
-        td: document.getElementById('pfTD').value,
-        nadi: document.getElementById('pfNadi').value,
-        suhu: document.getElementById('pfSuhu').value,
-        tb: document.getElementById('pfTB').value,
-        bb: document.getElementById('pfBB').value,
-        visus: document.getElementById('pfVisus').value,
-        keluhan: document.getElementById('pfKeluhan').value,
-        kesimpulan: document.getElementById('pfKesimpulan').value,
-        dokter: currentUser.nama
-      });
-      if (res.status === 'success') e.target.reset();
+      try {
+        const res = await postGAS({
+          action: 'savePemfis',
+          kode: validReg.id_scanreg,
+          td: document.getElementById('pfTD').value,
+          nadi: document.getElementById('pfNadi').value,
+          suhu: document.getElementById('pfSuhu').value,
+          tb: document.getElementById('pfTB').value,
+          bb: document.getElementById('pfBB').value,
+          visus: document.getElementById('pfVisus').value,
+          keluhan: document.getElementById('pfKeluhan').value,
+          kesimpulan: document.getElementById('pfKesimpulan').value,
+          dokter: currentUser.nama
+        });
+
+        if (res.status === 'success') {
+          e.target.reset();
+          selectedPemfisReg = null;
+          document.getElementById('pfSearchDropdown').classList.add('hidden');
+          document.getElementById('pfSelectedCard').classList.add('hidden');
+          document.getElementById('pfKode').focus();
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50');
+        }
+      }
     }
 
     let selectedPosReg = null;
