@@ -10,14 +10,20 @@
 <body class="bg-slate-100 text-slate-800 pb-24">
 
   <!-- LAYAR LOGIN PETUGAS -->
-  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-blue-800 to-slate-900">
-    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
-      <div class="text-center">
-        <h1 class="text-xl font-extrabold text-slate-800">iSystem MCU Login</h1>
-        <p class="text-xs text-slate-500 mt-1">Masuk sesuai role pos pelayanan MCU Anda</p>
+  <div id="loginScreen"
+     class="min-h-screen w-full flex items-center justify-center p-4 bg-cover bg-center bg-no-repeat relative"
+     style="background-image: url('./assets/bg-login.jpg');">
+    <div class="absolute inset-0 bg-white/30 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-cyan-100 p-8">
+      <div class="flex flex-col items-center mb-6">
+        <img src="./assets/logo-granostic.png"
+             alt="Logo Granostic"
+             class="h-14 w-auto object-contain mb-3" />
+        <h1 class="text-xl font-bold text-slate-800">iSystem MCU Onsite</h1>
+        <p class="text-xs text-slate-500 mt-1">Silakan masuk menggunakan akun petugas</p>
       </div>
       <div id="loginError" class="hidden p-2.5 rounded-lg bg-red-100 text-red-700 text-xs font-semibold"></div>
-      <form id="loginForm" class="space-y-3">
+      <form id="loginForm" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">Username Petugas</label>
           <input type="text" id="loginUsername" required placeholder="Contoh: admin / drbudi / pos_edta"
